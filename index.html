@@ -1,0 +1,2492 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hex Defense — Tower Defense</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: linear-gradient(180deg, #1d3b5c 0%, #2a5478 50%, #1f4463 100%);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: block;
+      z-index: 1;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* HUD Superior sólido (#10233d), compacto e sempre acima do Canvas */
+    .solid-hud {
+      background: #10233d;
+      border: 1px solid #2b547e;
+      box-shadow: 0 10px 26px rgba(6, 18, 34, 0.45);
+    }
+
+    /* Inspetor semi-translúcido ancorado dinamicamente acima da barra inferior */
+    .inspector-panel {
+      background: rgba(16, 35, 61, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(125, 211, 252, 0.38);
+      box-shadow: 0 10px 26px rgba(6, 18, 34, 0.5);
+      top: auto !important;
+    }
+
+    .round-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(148, 197, 240, 0.45);
+      color: #f8fafc;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .round-btn:active { transform: scale(0.94); }
+
+    .btn-play-main {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+    }
+    .btn-play-main.is-playing {
+      background: #1e3a5f;
+      border-color: #7dd3fc;
+      box-shadow: none;
+    }
+
+    .btn-speed-main {
+      background: #1b3658;
+      border-color: #38bdf8;
+      color: #bae6fd;
+    }
+    .btn-speed-main.is-fast {
+      background: #3b2f13;
+      border-color: #facc15;
+      color: #fde047;
+    }
+
+    .tower-card {
+      background: #152d4c;
+      border: 1px solid #2b527a;
+      transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+      cursor: pointer;
+    }
+    .tower-card:hover {
+      border-color: #7dd3fc;
+      background: #1c3b61;
+    }
+    .tower-card.selected {
+      border-color: #facc15;
+      background: #234670;
+      box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.55), 0 6px 14px rgba(0, 0, 0, 0.32);
+      transform: translateY(-2px);
+    }
+
+    #towerBar::-webkit-scrollbar { height: 4px; }
+    #towerBar::-webkit-scrollbar-thumb {
+      background: rgba(125, 211, 252, 0.38);
+      border-radius: 9999px;
+    }
+
+    /* Banner de erro exibido APENAS se houver exceção JS não tratada */
+    #errorBanner {
+      position: fixed;
+      inset: 12px 12px auto 12px;
+      z-index: 9999;
+      display: none;
+      background: #450a0a;
+      border: 1px solid #f87171;
+      color: #fecaca;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-family: monospace;
+      white-space: pre-wrap;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <!-- Canvas Principal 2D -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Banner de erro emergencial (oculto em operação normal) -->
+  <div id="errorBanner"></div>
+
+  <!-- HUD Superior Sólido (#10233d), Compacto (cabe em 360px) e Abaixo do botão X (top: 72px) -->
+  <header id="topHud" style="top: 72px; z-index: 30;" class="fixed left-1/2 -translate-x-1/2 flex flex-col gap-1 px-2 py-1.5 rounded-2xl solid-hud w-[98vw] max-w-xl">
+    <!-- Linha 1: Ouro, Vidas, Intactas, Onda -->
+    <div class="flex items-center justify-between gap-1 px-1 text-[11px] font-bold">
+      <div class="flex items-center gap-1" title="Ouro disponível">
+        <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 7v10M9.5 9.5c0-1 1.1-1.8 2.5-1.8s2.5.8 2.5 1.8-1.1 1.8-2.5 1.8-2.5.8-2.5 1.8 1.1 1.8 2.5 1.8 2.5-.8 2.5-1.8" stroke="#78350f" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+        </svg>
+        <span id="hudGold" class="text-amber-200 tabular-nums">150</span>
+      </div>
+
+      <div class="flex items-center gap-1" title="Vidas do Núcleo">
+        <svg class="w-3.5 h-3.5 text-rose-300 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+        <span id="hudLives" class="text-rose-200 tabular-nums">7</span>
+      </div>
+
+      <div class="flex items-center gap-1" title="Ondas consecutivas sem perder vida (10 = +1 vida)">
+        <svg class="w-3.5 h-3.5 text-emerald-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"/>
+        </svg>
+        <span class="text-emerald-200 tabular-nums whitespace-nowrap">Intacto: <b id="hudStreak">0</b>/10</span>
+      </div>
+
+      <div class="flex items-center gap-1" title="Onda atual">
+        <svg class="w-3.5 h-3.5 text-sky-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+        <span class="text-sky-100 tabular-nums whitespace-nowrap">Onda <span id="hudWave">0</span></span>
+      </div>
+    </div>
+
+    <!-- Linha 2: Play/Pause + Velocidade | Banner Informativo | Som + Rank + Zero -->
+    <div class="flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btnPlayPause" type="button" class="round-btn btn-play-main" title="Iniciar próxima onda" aria-label="Iniciar onda, pausar ou retomar"></button>
+        <button id="btnSpeed" type="button" class="round-btn btn-speed-main" title="Velocidade: 1x" aria-label="Alterar velocidade"></button>
+      </div>
+
+      <div class="flex items-center gap-1 min-w-0">
+        <div id="waveBanner" class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-[10px] sm:text-xs whitespace-nowrap truncate pointer-events-none select-none shadow-sm">
+          Aguardando Onda 1
+        </div>
+        <button id="btnNextWaveCenter" type="button" class="round-btn bg-amber-400 hover:bg-amber-300 border-amber-200 text-slate-950 shadow-sm" title="Chamar próxima onda (acumula se estiver em curso)" aria-label="Chamar próxima onda">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5 6.5l7 5.5-7 5.5v-11zm7 0l7 5.5-7 5.5v-11z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btnSound" type="button" class="px-1.5 py-1 rounded-lg bg-[#1b3658] hover:bg-[#244773] border border-sky-200/30 text-slate-100 font-bold text-[10px] cursor-pointer whitespace-nowrap" title="Ativar ou silenciar som">
+          🔊
+        </button>
+
+        <button id="btnRanking" type="button" class="flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/60 text-amber-200 font-bold text-[10px] cursor-pointer whitespace-nowrap" title="Ranking Online Top 10">
+          <svg class="w-3 h-3 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0011 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 003.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/>
+          </svg>
+          <span>Rank</span>
+        </button>
+
+        <button id="btnReset" type="button" class="px-1.5 py-1 rounded-lg bg-rose-900/90 hover:bg-rose-800 border border-rose-400/50 text-rose-100 font-bold text-[10px] cursor-pointer whitespace-nowrap" title="Reiniciar partida">
+          Zero
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast discreto -->
+  <div id="toast" style="top: 152px; z-index: 35;" class="fixed left-1/2 -translate-x-1/2 pointer-events-none opacity-0 transition-opacity duration-300 px-3 py-1 rounded-full bg-[#10233d] border border-amber-300/70 text-amber-200 text-[11px] font-semibold shadow-lg whitespace-nowrap max-w-[92vw] truncate"></div>
+
+  <!-- Inspetor de Torres (oculto por padrão, ancorado logo acima da barra inferior) -->
+  <aside id="towerInspector" style="display: none; bottom: 84px; z-index: 30;" class="fixed left-1/2 -translate-x-1/2 w-[96vw] max-w-xl rounded-xl inspector-panel px-2.5 py-2 flex items-center justify-between gap-2">
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span id="inspName" class="text-xs font-extrabold text-amber-300 truncate">Torre</span>
+        <span id="inspBadge" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-900/80 text-sky-100 border border-sky-200/30">Nv. 1</span>
+        <span id="inspRole" class="text-[9px] text-sky-100/85 hidden sm:inline truncate"></span>
+      </div>
+      <div id="inspStats" class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-slate-100 mt-0.5 tabular-nums leading-tight"></div>
+      <div class="mt-1 flex items-center gap-1.5">
+        <div class="flex-1 h-1.5 rounded-full bg-slate-900/85 overflow-hidden">
+          <div id="inspXpBar" class="h-full bg-gradient-to-r from-sky-300 to-amber-300 transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <span id="inspXpText" class="text-[9px] text-sky-100/90 tabular-nums whitespace-nowrap">XP 0/0</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <select id="inspPriority" class="px-1.5 py-1 rounded-lg bg-slate-900/90 border border-sky-200/35 text-[10px] text-slate-100 focus:outline-none focus:border-amber-300">
+        <option value="first">Primeiro</option>
+        <option value="last">Último</option>
+        <option value="strongest">Mais Forte</option>
+        <option value="closest">Mais Próximo</option>
+      </select>
+
+      <div class="flex flex-col gap-1">
+        <button id="btnBuild" type="button" class="px-2.5 py-1 rounded-md bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-[10px] cursor-pointer whitespace-nowrap leading-none">
+          CONSTRUIR
+        </button>
+        <button id="btnAscend" type="button" style="display:none;" class="px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-[10px] cursor-pointer leading-tight text-center">
+          Ascensão
+        </button>
+        <button id="btnSell" type="button" class="px-2.5 py-1 rounded-md bg-rose-500 hover:bg-rose-400 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-[10px] cursor-pointer whitespace-nowrap leading-none">
+          VENDER
+        </button>
+      </div>
+
+      <button id="btnCloseInspector" type="button" class="w-6 h-6 rounded-md bg-slate-900/80 hover:bg-slate-800 border border-sky-200/30 text-slate-200 text-[10px] font-bold flex items-center justify-center cursor-pointer" title="Fechar">
+        ✕
+      </button>
+    </div>
+  </aside>
+
+  <!-- Barra Inferior Fixa de Seleção das 7 Torres (sem seleção automática) -->
+  <nav id="towerBarWrapper" style="z-index: 30;" class="fixed bottom-2 left-1/2 -translate-x-1/2 max-w-[97vw] w-fit">
+    <div id="towerBar" class="flex items-center gap-1.5 px-2 py-1.5 rounded-2xl solid-hud overflow-x-auto"></div>
+  </nav>
+
+  <!-- Modal de Confirmação de Reinício -->
+  <div id="resetModal" style="display: none; z-index: 50;" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl solid-hud p-5 flex flex-col gap-3">
+      <h2 class="text-base font-extrabold text-amber-300">Reiniciar Hex Defense?</h2>
+      <p class="text-xs text-slate-200 leading-relaxed">
+        Isso apagará o Auto-Save atual e iniciará uma nova partida com <strong>150 de ouro</strong>, <strong>7 vidas</strong> e <strong>Onda 0</strong>.
+      </p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btnCancelReset" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold cursor-pointer">Cancelar</button>
+        <button id="btnConfirmReset" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">Confirmar Reinício</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Ranking Online Top 10 -->
+  <div id="rankingModal" style="display: none; z-index: 50;" class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl solid-hud p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🏆</span>
+          <h2 class="text-base font-extrabold text-amber-300">Ranking Online — Top 10</h2>
+        </div>
+        <button id="btnCloseRanking" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-300">Pontuação: <strong class="text-amber-200">(Onda × 1000) + (Abates × 10)</strong></p>
+      <div id="rankingBody" class="max-h-72 overflow-y-auto rounded-xl border border-slate-700/80 bg-[#0b192c] p-2 text-xs">
+        <div class="text-center text-slate-400 py-6">Carregando ranking...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Game Over -->
+  <div id="gameOverModal" style="display: none; z-index: 50;" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl solid-hud p-5 flex flex-col gap-3.5">
+      <div class="text-center">
+        <h2 class="text-2xl font-black text-rose-400 tracking-wide">NÚCLEO DESTRUÍDO</h2>
+        <p class="text-xs text-slate-300 mt-1">Sua defesa caiu. Registre sua marca no ranking!</p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="rounded-xl bg-[#0b192c] border border-slate-700 p-2">
+          <div class="text-[10px] text-slate-400 uppercase">Onda</div>
+          <div id="goWave" class="text-lg font-extrabold text-sky-300 tabular-nums">0</div>
+        </div>
+        <div class="rounded-xl bg-[#0b192c] border border-slate-700 p-2">
+          <div class="text-[10px] text-slate-400 uppercase">Abates</div>
+          <div id="goKills" class="text-lg font-extrabold text-emerald-300 tabular-nums">0</div>
+        </div>
+        <div class="rounded-xl bg-[#0b192c] border border-slate-700 p-2">
+          <div class="text-[10px] text-slate-400 uppercase">Score</div>
+          <div id="goScore" class="text-lg font-extrabold text-amber-300 tabular-nums">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="playerNick" class="text-xs font-semibold text-slate-200">Seu nome (até 18 caracteres)</label>
+        <div class="flex gap-2">
+          <input id="playerNick" type="text" maxlength="18" placeholder="Ex.: GuardiãoHex" class="flex-1 px-3 py-2 rounded-xl bg-[#0b192c] border border-slate-600 text-sm text-white focus:outline-none focus:border-amber-400" />
+          <button id="btnSubmitScore" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer whitespace-nowrap">
+            Enviar
+          </button>
+        </div>
+        <div id="submitStatus" class="text-[11px] text-slate-300 min-h-[16px]"></div>
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <button id="btnGoRanking" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 font-bold text-xs cursor-pointer">
+          Ver Top 10
+        </button>
+        <button id="btnPlayAgain" type="button" class="flex-1 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs cursor-pointer">
+          Jogar Novamente
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', (ev) => {
+      const b = document.getElementById('errorBanner');
+      if (!b) return;
+      b.style.display = 'block';
+      b.textContent = `Erro no jogo: ${ev.message || 'desconhecido'} (linha ${ev.lineno || '?'})`;
+    });
+
+    (function () {
+      'use strict';
+
+      const SAVE_KEY = 'aegis_hex_save_v5';
+      const INITIAL_GOLD = 150;
+      const INITIAL_LIVES = 7;
+      const STREAK_GOAL = 10;
+
+      const ASCENSION_1_COST = 1000;
+      const FINAL_ASCENSION_COST = 100000;
+      const FINAL_ASCENSION_MULT = 9;
+      const FINAL_ASCENSION_LABEL = 'Ascensão Final';
+
+      const WEAK_SPOT_BY_TYPE = Object.freeze({
+        sentinel: null,
+        repeater: 'damage',
+        ballista: 'fireRate',
+        pyro: 'area',
+        cryo: 'damage',
+        alchemist: 'area',
+        voltaic: 'area'
+      });
+
+      const GRID_COLS = 32;
+      const GRID_ROWS = 22;
+
+      const ROAD_WAYPOINTS_NORM = [
+        { x: 0.02, y: 0.20 },
+        { x: 0.14, y: 0.20 },
+        { x: 0.19, y: 0.28 },
+        { x: 0.19, y: 0.70 },
+        { x: 0.25, y: 0.80 },
+        { x: 0.35, y: 0.80 },
+        { x: 0.40, y: 0.70 },
+        { x: 0.40, y: 0.28 },
+        { x: 0.46, y: 0.18 },
+        { x: 0.56, y: 0.18 },
+        { x: 0.61, y: 0.28 },
+        { x: 0.61, y: 0.70 },
+        { x: 0.67, y: 0.80 },
+        { x: 0.77, y: 0.80 },
+        { x: 0.82, y: 0.70 },
+        { x: 0.82, y: 0.32 },
+        { x: 0.88, y: 0.22 },
+        { x: 0.98, y: 0.22 }
+      ];
+
+      const TOWER_ORDER = ['sentinel', 'repeater', 'ballista', 'cryo', 'pyro', 'voltaic', 'alchemist'];
+
+      const TOWER_DEFS = {
+        sentinel: {
+          id: 'sentinel',
+          name: 'Sentinela',
+          role: 'Tiro Normal',
+          cost: 50,
+          damage: 24,
+          rangeHex: 8.2,
+          fireRate: 1.15,
+          color: '#60a5fa',
+          accent: '#dbeafe',
+          style: 'normal',
+          element: null,
+          desc: 'Equilibrada para controle geral.',
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.8"/><circle cx="12" cy="12" r="3.5" fill="#dbeafe"/><rect x="12" y="10.5" width="8" height="3" rx="1" fill="#60a5fa"/></svg>'
+        },
+        repeater: {
+          id: 'repeater',
+          name: 'Repetidora',
+          role: 'Tiro Rápido',
+          cost: 65,
+          damage: 10,
+          rangeHex: 7.4,
+          fireRate: 3.45,
+          color: '#facc15',
+          accent: '#fef08a',
+          style: 'fast',
+          element: null,
+          desc: 'Muito rápida; ideal contra enxames.',
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#3a3012" stroke="#facc15" stroke-width="1.8"/><rect x="11" y="8" width="9" height="2.4" rx="1" fill="#fef08a"/><rect x="11" y="13.6" width="9" height="2.4" rx="1" fill="#facc15"/><circle cx="10" cy="12" r="3" fill="#facc15"/></svg>'
+        },
+        ballista: {
+          id: 'ballista',
+          name: 'Balista Pesada',
+          role: 'Tiro Forte',
+          cost: 90,
+          damage: 120,
+          rangeHex: 10.5,
+          fireRate: 0.33,
+          color: '#fb7185',
+          accent: '#ffe4e6',
+          style: 'heavy',
+          element: null,
+          desc: 'Lenta e devastadora; ideal contra Bosses.',
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#421824" stroke="#fb7185" stroke-width="1.8"/><path d="M8 6c5 3 5 9 0 12" stroke="#ffe4e6" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="12" x2="21" y2="12" stroke="#fb7185" stroke-width="2.4" stroke-linecap="round"/></svg>'
+        },
+        cryo: {
+          id: 'cryo',
+          name: 'Criomante',
+          role: 'Gelo',
+          cost: 75,
+          damage: 8,
+          rangeHex: 8.0,
+          fireRate: 1.05,
+          color: '#38bdf8',
+          accent: '#e0f2fe',
+          style: 'elemental',
+          element: 'ice',
+          desc: 'Congela forte e desacelera em área ampla.',
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#12364d" stroke="#38bdf8" stroke-width="1.8"/><path d="M12 5v14M5 12h14M7.5 7.5l9 9M16.5 7.5l-9 9" stroke="#e0f2fe" stroke-width="1.7" stroke-linecap="round"/></svg>'
+        },
+        pyro: {
+          id: 'pyro',
+          name: 'Piromante',
+          role: 'Fogo (AoE Finito)',
+          cost: 90,
+          damage: 12.5,
+          rangeHex: 7.8,
+          fireRate: 0.92,
+          color: '#fb923c',
+          accent: '#ffedd5',
+          style: 'elemental',
+          element: 'fire',
+          desc: 'Alto dano contínuo em área finita.',
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#432312" stroke="#fb923c" stroke-width="1.8"/><path d="M12 5c2 3 5 4.8 5 8.2a5 5 0 01-10 0c0-2 1.2-3.5 2.5-4.7 0 1.6 1 2.2 1.5 2.2.3-2 .8-3.8 1-5.7z" fill="#fb923c"/></svg>'
+        },
+        voltaic: {
+          id: 'voltaic',
+          name: 'Bobina Voltaica',
+          role: 'Trovão em Cadeia',
+          cost: 95,
+          damage: 42,
+          rangeHex: 8.4,
+          fireRate: 0.85,
+          color: '#c084fc',
+          accent: '#f3e8ff',
+          style: 'elemental',
+          element: 'lightning',
+          desc: 'Combo elétrico com reação em cadeia.',
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#321b4d" stroke="#c084fc" stroke-width="1.8"/><path d="M13 5l-5 8h4l-1 6 5-8h-4l1-6z" fill="#f3e8ff"/></svg>'
+        },
+        alchemist: {
+          id: 'alchemist',
+          name: 'Alquimista',
+          role: 'Veneno Infinito',
+          cost: 85,
+          damage: 0,
+          rangeHex: 7.2,
+          fireRate: 0.90,
+          color: '#4ade80',
+          accent: '#dcfce7',
+          style: 'elemental',
+          element: 'poison',
+          desc: 'Dano 0 no impacto; veneno contínuo infinito.',
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#133d28" stroke="#4ade80" stroke-width="1.8"/><path d="M10 6h4v4l3.5 6.5A1.5 1.5 0 0116.2 19H7.8a1.5 1.5 0 01-1.3-2.5L10 10V6z" fill="#4ade80"/><circle cx="11" cy="14" r="1.2" fill="#dcfce7"/></svg>'
+        }
+      };
+
+      const ENEMY_ARCHETYPES = [
+        { id: 'scout',    name: 'Batedor',        hp: 46,  speed: 40.6, reward: 6,  armor: 0.00, radius: 8.5,  color: '#38bdf8', xpMult: 0.85 },
+        { id: 'swarm',    name: 'Enxame Veloz',   hp: 30,  speed: 60.2, reward: 5,  armor: 0.00, radius: 6,    color: '#facc15', xpMult: 0.80 },
+        { id: 'brute',    name: 'Brutamontes',    hp: 112, speed: 29.4, reward: 10, armor: 0.14, radius: 11.0, color: '#fb7185', xpMult: 1.25 },
+        { id: 'armored',  name: 'Blindado',       hp: 105, speed: 31.5, reward: 11, armor: 0.36, radius: 10.2, color: '#94a3b8', xpMult: 1.40 },
+        { id: 'regen',    name: 'Regenerador',    hp: 94,  speed: 35.0, reward: 11, armor: 0.08, radius: 9.8,  color: '#4ade80', regen: 5.5, xpMult: 1.30 },
+        { id: 'phantom',  name: 'Fantasma Ágil',  hp: 68,  speed: 51.8, reward: 10, armor: 0.05, radius: 8.8,  color: '#c084fc', xpMult: 1.15 },
+        { id: 'splitter', name: 'Patriarca',     hp: 88,  speed: 36.4, reward: 12, armor: 0.08, radius: 12,   color: '#2dd4bf', split: true, xpMult: 1.35 },
+        { id: 'ember',    name: 'Fagulha Rubra',  hp: 76,  speed: 46.2, reward: 10, armor: 0.06, radius: 8.6,  color: '#fb923c', xpMult: 1.10 },
+        { id: 'carapace', name: 'Couraça Férrea', hp: 160, speed: 26.6, reward: 14, armor: 0.44, radius: 11.5, color: '#cbd5e1', xpMult: 1.65 },
+        { id: 'titan',    name: 'Titã Arcano',    hp: 240, speed: 24.5, reward: 18, armor: 0.25, radius: 18,   color: '#f472b6', regen: 4, xpMult: 2.20 },
+        { id: 'boss',     name: 'Soberano Aegis', hp: 920, speed: 21.0, reward: 90, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00 }
+      ];
+
+      const AudioSys = {
+        ctx: null,
+        enabled: true,
+        lastShotByType: Object.create(null),
+        ensure() {
+          if (!this.enabled) return null;
+          try {
+            if (!this.ctx) {
+              const Ctx = window.AudioContext || window.webkitAudioContext;
+              if (!Ctx) return null;
+              this.ctx = new Ctx();
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return this.ctx;
+          } catch (_) { return null; }
+        },
+        playShot(towerOrStyle, elementOpt) {
+          const c = this.ensure();
+          if (!c) return;
+          const now = c.currentTime;
+
+          const knownTypes = new Set(['ballista', 'repeater', 'cryo', 'pyro', 'voltaic', 'alchemist', 'sentinel']);
+          const type = knownTypes.has(towerOrStyle)
+            ? towerOrStyle
+            : (towerOrStyle === 'heavy' ? 'ballista'
+              : (towerOrStyle === 'fast' ? 'repeater'
+                : (elementOpt === 'ice' ? 'cryo'
+                  : (elementOpt === 'fire' ? 'pyro'
+                    : (elementOpt === 'lightning' ? 'voltaic'
+                      : (elementOpt === 'poison' ? 'alchemist' : 'sentinel'))))));
+
+          const minGap = type === 'repeater' ? 0.055 : (type === 'ballista' ? 0.06 : 0.075);
+          const prev = this.lastShotByType[type] || 0;
+          if (now - prev < minGap) return;
+          this.lastShotByType[type] = now;
+
+          try {
+            const tone = (waveType, fStart, fEnd, dur, gainPeak, delay = 0) => {
+              const t0 = now + delay;
+              const osc = c.createOscillator();
+              const g = c.createGain();
+              osc.type = waveType;
+              osc.frequency.setValueAtTime(fStart, t0);
+              osc.frequency.exponentialRampToValueAtTime(Math.max(25, fEnd), t0 + dur);
+              g.gain.setValueAtTime(0.0001, t0);
+              g.gain.linearRampToValueAtTime(gainPeak, t0 + 0.008);
+              g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+              osc.connect(g);
+              g.connect(c.destination);
+              osc.start(t0);
+              osc.stop(t0 + dur + 0.01);
+            };
+
+            if (type === 'ballista') {
+              // Heavy Shot: impacto grave audível em alto-falantes pequenos + punch de médio-grave
+              const t0 = now;
+              const osc = c.createOscillator();
+              const g = c.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(165, t0);
+              osc.frequency.exponentialRampToValueAtTime(46, t0 + 0.22);
+              g.gain.setValueAtTime(0.001, t0);
+              g.gain.linearRampToValueAtTime(0.28, t0 + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.23);
+              osc.connect(g);
+              g.connect(c.destination);
+              osc.start(t0);
+              osc.stop(t0 + 0.24);
+
+              tone('sawtooth', 120, 38, 0.18, 0.11);
+              tone('sine', 82, 32, 0.26, 0.18);
+            } else if (type === 'repeater') {
+              // Estalo agudo, seco e bem baixo (volume reduzido)
+              tone('sine', 2100, 980, 0.04, 0.032);
+              tone('triangle', 1520, 680, 0.03, 0.015);
+            } else if (type === 'cryo') {
+              // Bem mais grave: estalo glacial profundo
+              tone('sine', 190, 48, 0.22, 0.19);
+              tone('triangle', 135, 38, 0.20, 0.11, 0.02);
+            } else if (type === 'pyro') {
+              // Chama crepitante bem audível (sawtooth + ruído filtrado de fogo)
+              tone('sawtooth', 320, 82, 0.19, 0.18);
+              tone('triangle', 180, 58, 0.21, 0.14, 0.02);
+              const bufLen = Math.max(1, Math.floor(c.sampleRate * 0.18));
+              const buf = c.createBuffer(1, bufLen, c.sampleRate);
+              const data = buf.getChannelData(0);
+              for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+              const noise = c.createBufferSource();
+              noise.buffer = buf;
+              const filter = c.createBiquadFilter();
+              filter.type = 'bandpass';
+              filter.frequency.setValueAtTime(950, now);
+              filter.Q.setValueAtTime(1.1, now);
+              const ng = c.createGain();
+              ng.gain.setValueAtTime(0.001, now);
+              ng.gain.linearRampToValueAtTime(0.22, now + 0.015);
+              ng.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+              noise.connect(filter);
+              filter.connect(ng);
+              ng.connect(c.destination);
+              noise.start(now);
+              noise.stop(now + 0.19);
+            } else if (type === 'voltaic') {
+              // Um pouco mais agudo e mais rápido
+              tone('sawtooth', 1650, 420, 0.055, 0.12);
+              tone('square', 2450, 820, 0.04, 0.075, 0.012);
+            } else if (type === 'alchemist') {
+              // Borbulha orgânica ascendente (veneno)
+              tone('sine', 260, 560, 0.12, 0.10);
+              tone('triangle', 340, 690, 0.09, 0.055, 0.035);
+            } else {
+              // Sentinela: mais grave e encorpada
+              tone('triangle', 235, 62, 0.13, 0.16);
+              tone('sine', 150, 42, 0.16, 0.14);
+            }
+          } catch (_) {}
+        },
+        playBuild() {
+          const c = this.ensure();
+          if (!c) return;
+          const now = c.currentTime;
+          try {
+            [330, 495, 660].forEach((f, i) => {
+              const osc = c.createOscillator();
+              const g = c.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(f, now + i * 0.045);
+              g.gain.setValueAtTime(0.095, now + i * 0.045);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.13);
+              osc.connect(g); g.connect(c.destination);
+              osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.14);
+            });
+          } catch (_) {}
+        },
+        playLevelUp() {
+          const c = this.ensure();
+          if (!c) return;
+          const now = c.currentTime;
+          try {
+            [523, 659, 784, 1046].forEach((f, i) => {
+              const osc = c.createOscillator();
+              const g = c.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(f, now + i * 0.055);
+              g.gain.setValueAtTime(0.11, now + i * 0.055);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.16);
+              osc.connect(g); g.connect(c.destination);
+              osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.18);
+            });
+          } catch (_) {}
+        },
+        playHeal() {
+          const c = this.ensure();
+          if (!c) return;
+          const now = c.currentTime;
+          try {
+            [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              const osc = c.createOscillator();
+              const g = c.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(f, now + i * 0.06);
+              g.gain.setValueAtTime(0.13, now + i * 0.06);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.24);
+              osc.connect(g); g.connect(c.destination);
+              osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.26);
+            });
+          } catch (_) {}
+        },
+        playUi(kind = 'click') {
+          const c = this.ensure();
+          if (!c) return;
+          const now = c.currentTime;
+          const jit = () => 0.96 + Math.random() * 0.08;
+          try {
+            if (kind === 'click' || kind === 'select') {
+              // Clique seco mecânico
+              const osc = c.createOscillator();
+              const g = c.createGain();
+              osc.type = 'triangle';
+              const f0 = (kind === 'select' ? 1180 : 920) * jit();
+              osc.frequency.setValueAtTime(f0, now);
+              osc.frequency.exponentialRampToValueAtTime(f0 * 0.35, now + 0.028);
+              g.gain.setValueAtTime(0.0001, now);
+              g.gain.linearRampToValueAtTime(0.10, now + 0.003);
+              g.gain.exponentialRampToValueAtTime(0.0008, now + 0.032);
+              osc.connect(g); g.connect(c.destination);
+              osc.start(now); osc.stop(now + 0.038);
+            } else if (kind === 'sell') {
+              // Clique seco duplo metálico curto (moeda)
+              [1046.5, 1396.9].forEach((f, i) => {
+                const t0 = now + i * 0.04;
+                const osc = c.createOscillator();
+                const g = c.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f * jit(), t0);
+                g.gain.setValueAtTime(0.09, t0);
+                g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.08);
+                osc.connect(g); g.connect(c.destination);
+                osc.start(t0); osc.stop(t0 + 0.09);
+              });
+            } else if (kind === 'wave') {
+              // Pulso seco de chamada de onda
+              [330, 440].forEach((f, i) => {
+                const t0 = now + i * 0.055;
+                const osc = c.createOscillator();
+                const g = c.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, t0);
+                g.gain.setValueAtTime(0.11, t0);
+                g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.11);
+                osc.connect(g); g.connect(c.destination);
+                osc.start(t0); osc.stop(t0 + 0.12);
+              });
+            } else if (kind === 'error') {
+              // Blip seco grave de recusa
+              const osc = c.createOscillator();
+              const g = c.createGain();
+              osc.type = 'square';
+              osc.frequency.setValueAtTime(190, now);
+              osc.frequency.exponentialRampToValueAtTime(120, now + 0.09);
+              g.gain.setValueAtTime(0.075, now);
+              g.gain.exponentialRampToValueAtTime(0.0008, now + 0.095);
+              osc.connect(g); g.connect(c.destination);
+              osc.start(now); osc.stop(now + 0.10);
+            }
+          } catch (_) {}
+        },
+        playDamage(livesRemaining = 1) {
+          // Desespero breve e cômico: nota sobe a cada vida perdida rumo ao fim
+          const c = this.ensure();
+          if (!c) return;
+          const now = c.currentTime;
+          const maxLives = typeof INITIAL_LIVES === 'number' ? INITIAL_LIVES : 7;
+          const livesLeft = Math.max(0, Number(livesRemaining) || 0);
+          const urgency = Math.max(0, Math.min(1, (maxLives - livesLeft) / Math.max(1, maxLives - 1)));
+          try {
+            // 1) Impacto seco curto na base
+            const sub = c.createOscillator();
+            const sg = c.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(140 + urgency * 70, now);
+            sub.frequency.exponentialRampToValueAtTime(34 + urgency * 25, now + 0.11);
+            sg.gain.setValueAtTime(0.001, now);
+            sg.gain.linearRampToValueAtTime(0.28, now + 0.006);
+            sg.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+            sub.connect(sg); sg.connect(c.destination);
+            sub.start(now); sub.stop(now + 0.13);
+
+            // 2) "Ai/yelp" trêmulo e agudo (desespero cômico bem curto)
+            const basePitch = 360 * Math.pow(2.45, urgency); // ~360 Hz -> ~880 Hz na última vida
+            const yelp = c.createOscillator();
+            const yg = c.createGain();
+            const lfo = c.createOscillator();
+            const lfoGain = c.createGain();
+
+            yelp.type = 'sawtooth';
+            yelp.frequency.setValueAtTime(basePitch * 0.92, now + 0.015);
+            yelp.frequency.exponentialRampToValueAtTime(basePitch * 1.38, now + 0.085);
+            yelp.frequency.exponentialRampToValueAtTime(basePitch * 0.78, now + 0.185);
+
+            lfo.type = 'sine';
+            lfo.frequency.setValueAtTime(24 + urgency * 22, now + 0.015);
+            lfoGain.gain.setValueAtTime(22 + urgency * 48, now + 0.015);
+
+            lfo.connect(lfoGain);
+            lfoGain.connect(yelp.frequency);
+
+            yg.gain.setValueAtTime(0.0008, now + 0.015);
+            yg.gain.linearRampToValueAtTime(0.16 + urgency * 0.06, now + 0.03);
+            yg.gain.exponentialRampToValueAtTime(0.0008, now + 0.195);
+
+            yelp.connect(yg); yg.connect(c.destination);
+            lfo.start(now + 0.015); yelp.start(now + 0.015);
+            lfo.stop(now + 0.21); yelp.stop(now + 0.21);
+
+            // 3) Estalo curto de ruído no ataque
+            const bufLen = Math.max(1, Math.floor(c.sampleRate * 0.07));
+            const buf = c.createBuffer(1, bufLen, c.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 2);
+            const noise = c.createBufferSource();
+            noise.buffer = buf;
+            const filter = c.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(900 + urgency * 1800, now);
+            filter.Q.setValueAtTime(1.6, now);
+            const ng = c.createGain();
+            ng.gain.setValueAtTime(0.14, now);
+            ng.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            noise.connect(filter); filter.connect(ng); ng.connect(c.destination);
+            noise.start(now); noise.stop(now + 0.075);
+          } catch (_) {}
+        },
+        playGameOver() {
+          // Fanfarra descendente retrô estilo Invasores Estelares
+          const c = this.ensure();
+          if (!c) return;
+          const now = c.currentTime;
+          try {
+            const notes = [
+              { f: 392.00, t: 0.00, d: 0.19, type: 'sawtooth', g: 0.16 },
+              { f: 349.23, t: 0.20, d: 0.19, type: 'sawtooth', g: 0.16 },
+              { f: 311.13, t: 0.40, d: 0.19, type: 'sawtooth', g: 0.17 },
+              { f: 261.63, t: 0.62, d: 0.58, type: 'sawtooth', g: 0.20 }
+            ];
+            notes.forEach((n) => {
+              const t0 = now + n.t;
+              const osc = c.createOscillator();
+              const sub = c.createOscillator();
+              const g = c.createGain();
+              osc.type = n.type;
+              osc.frequency.setValueAtTime(n.f, t0);
+              if (n.d > 0.4) osc.frequency.exponentialRampToValueAtTime(n.f * 0.88, t0 + n.d);
+              sub.type = 'triangle';
+              sub.frequency.setValueAtTime(n.f * 0.5, t0);
+              g.gain.setValueAtTime(0.001, t0);
+              g.gain.linearRampToValueAtTime(n.g, t0 + 0.015);
+              g.gain.exponentialRampToValueAtTime(0.0008, t0 + n.d);
+              osc.connect(g); sub.connect(g); g.connect(c.destination);
+              osc.start(t0); sub.start(t0);
+              osc.stop(t0 + n.d + 0.02); sub.stop(t0 + n.d + 0.02);
+            });
+          } catch (_) {}
+        }
+      };
+
+      const state = {
+        gold: INITIAL_GOLD,
+        lives: INITIAL_LIVES,
+        intactStreak: 0,
+        wave: 0,
+        totalKills: 0,
+        speed: 1,
+        paused: false,
+        gameOver: false,
+        waveActive: false,
+        stackedWaves: 0,
+        waveLostLife: false,
+        spawnQueue: [],
+        spawnTimer: 0,
+        selectedTowerType: null,
+        selectedTile: null,
+        towers: [],
+        enemies: [],
+        projectiles: [],
+        particles: [],
+        floatingTexts: [],
+        fireZones: [],
+        lightningArcs: [],
+        ambientDust: []
+      };
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const layout = {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        hexR: 12,
+        originX: 0,
+        originY: 0,
+        pathSet: new Set(),
+        splineSamples: [],
+        splineTotalLen: 1
+      };
+
+      function keyOf(c, r) { return `${c},${r}`; }
+
+      function getTowerFootprint(col, row) {
+        const isOdd = (row & 1) === 1;
+        const deltas = isOdd
+          ? [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 1]]
+          : [[0, 0], [1, 0], [-1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]];
+        return deltas.map(([dc, dr]) => ({ col: col + dc, row: row + dr }));
+      }
+
+      function distPointToSeg(px, py, ax, ay, bx, by) {
+        const dx = bx - ax, dy = by - ay;
+        const len2 = dx * dx + dy * dy;
+        if (len2 < 0.0001) return Math.hypot(px - ax, py - ay);
+        let t = ((px - ax) * dx + (py - ay) * dy) / len2;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      }
+
+      function hexToPixel(col, row) {
+        const r = layout.hexR;
+        const w = Math.sqrt(3) * r;
+        const h = 1.5 * r;
+        return {
+          x: layout.originX + col * w + (row % 2 === 1 ? w * 0.5 : 0),
+          y: layout.originY + row * h
+        };
+      }
+
+      function pixelToHex(px, py) {
+        const maxD = layout.hexR * 1.05;
+        let best = null, bestD = maxD;
+        for (let row = 0; row < GRID_ROWS; row++) {
+          for (let col = 0; col < GRID_COLS; col++) {
+            const p = hexToPixel(col, row);
+            const d = Math.hypot(px - p.x, py - p.y);
+            if (d < bestD) { bestD = d; best = { col, row }; }
+          }
+        }
+        return best;
+      }
+
+      function chaikinSmooth(points, passes = 3) {
+        let pts = points.slice();
+        for (let p = 0; p < passes; p++) {
+          if (pts.length < 3) break;
+          const out = [pts[0]];
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1];
+            out.push({ x: 0.75 * a.x + 0.25 * b.x, y: 0.75 * a.y + 0.25 * b.y });
+            out.push({ x: 0.25 * a.x + 0.75 * b.x, y: 0.25 * a.y + 0.75 * b.y });
+          }
+          out.push(pts[pts.length - 1]);
+          pts = out;
+        }
+        return pts;
+      }
+
+      function catmullRom(points, samplesPerSeg = 14) {
+        if (points.length < 2) return points.slice();
+        const out = [];
+        for (let i = 0; i < points.length - 1; i++) {
+          const p0 = points[Math.max(0, i - 1)];
+          const p1 = points[i];
+          const p2 = points[i + 1];
+          const p3 = points[Math.min(points.length - 1, i + 2)];
+          for (let s = 0; s < samplesPerSeg; s++) {
+            const t = s / samplesPerSeg, t2 = t * t, t3 = t2 * t;
+            out.push({
+              x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+              y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+            });
+          }
+        }
+        out.push(points[points.length - 1]);
+        return out;
+      }
+
+      function positionInspector() {
+        const insp = document.getElementById('towerInspector');
+        const bar = document.getElementById('towerBarWrapper');
+        if (!insp) return;
+        const barH = bar ? Math.round(bar.getBoundingClientRect().height) : 70;
+        insp.style.top = 'auto';
+        insp.style.bottom = `${barH + 14}px`;
+      }
+
+      function resizeCanvas() {
+        try {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const rect = canvas.getBoundingClientRect();
+          const vw = Math.max(320, Math.round(rect.width || window.innerWidth));
+          const vh = Math.max(480, Math.round(rect.height || window.innerHeight));
+
+          canvas.width = Math.round(vw * dpr);
+          canvas.height = Math.round(vh * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          layout.width = vw;
+          layout.height = vh;
+
+          const hud = document.getElementById('topHud');
+          const bar = document.getElementById('towerBarWrapper');
+          const hudRect = hud ? hud.getBoundingClientRect() : null;
+          const hudBottom = (hudRect && hudRect.bottom > 0) ? hudRect.bottom + 8 : 158;
+          const barH = bar ? Math.max(58, bar.getBoundingClientRect().height) : 72;
+
+          const availW = Math.max(200, vw - 16);
+          const availH = Math.max(180, vh - hudBottom - barH - 22);
+
+          const rByW = availW / (Math.sqrt(3) * (GRID_COLS + 0.5));
+          const rByH = availH / (1.5 * (GRID_ROWS - 1) + 2.0);
+          layout.hexR = Math.max(5.5, Math.min(18, Math.min(rByW, rByH)));
+
+          const gridW = Math.sqrt(3) * layout.hexR * (GRID_COLS - 0.5);
+          const gridH = 1.5 * layout.hexR * (GRID_ROWS - 1);
+
+          layout.originX = (vw - gridW) * 0.5 + Math.sqrt(3) * layout.hexR * 0.25;
+          layout.originY = hudBottom + Math.max(8, (availH - gridH) * 0.45) + layout.hexR * 0.9;
+
+          const rawPts = ROAD_WAYPOINTS_NORM.map((wp) => ({
+            x: layout.originX + wp.x * gridW,
+            y: layout.originY + wp.y * gridH
+          }));
+
+          const spline = catmullRom(chaikinSmooth(rawPts, 3), 16);
+          layout.splineSamples = spline;
+
+          let len = 0;
+          for (let i = 1; i < spline.length; i++) {
+            len += Math.hypot(spline[i].x - spline[i - 1].x, spline[i].y - spline[i - 1].y);
+          }
+          layout.splineTotalLen = Math.max(1, len);
+
+          layout.pathSet.clear();
+          const roadBlockRadius = layout.hexR * 1.9;
+          for (let row = 0; row < GRID_ROWS; row++) {
+            for (let col = 0; col < GRID_COLS; col++) {
+              const hp = hexToPixel(col, row);
+              for (let i = 1; i < spline.length; i += 2) {
+                if (distPointToSeg(hp.x, hp.y, spline[i - 1].x, spline[i - 1].y, spline[i].x, spline[i].y) <= roadBlockRadius) {
+                  layout.pathSet.add(keyOf(col, row));
+                  break;
+                }
+              }
+            }
+          }
+
+          for (const t of state.towers) {
+            const p = hexToPixel(t.col, t.row);
+            t.x = p.x; t.y = p.y;
+          }
+          for (const e of state.enemies) {
+            const pos = sampleSpline(e.progress);
+            e.x = pos.x; e.y = pos.y;
+          }
+
+          if (state.ambientDust.length === 0) {
+            for (let i = 0; i < 36; i++) {
+              state.ambientDust.push({
+                x: Math.random() * vw, y: Math.random() * vh,
+                r: 1 + Math.random() * 2.2,
+                vx: (Math.random() - 0.5) * 9, vy: -5 - Math.random() * 11,
+                a: 0.14 + Math.random() * 0.30
+              });
+            }
+          }
+          positionInspector();
+        } catch (err) {
+          console.error('Erro em resizeCanvas:', err);
+        }
+      }
+
+      function sampleSpline(progress) {
+        const pts = layout.splineSamples;
+        if (!pts || pts.length === 0) return { x: 0, y: 0, angle: 0 };
+        const target = Math.max(0, Math.min(1, progress)) * layout.splineTotalLen;
+        let acc = 0;
+        for (let i = 1; i < pts.length; i++) {
+          const dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y;
+          const seg = Math.hypot(dx, dy);
+          if (acc + seg >= target) {
+            const f = seg > 0.0001 ? (target - acc) / seg : 0;
+            return { x: pts[i - 1].x + dx * f, y: pts[i - 1].y + dy * f, angle: Math.atan2(dy, dx) };
+          }
+          acc += seg;
+        }
+        const last = pts[pts.length - 1];
+        return { x: last.x, y: last.y, angle: 0 };
+      }
+
+      // ============================================================
+      // ESTATÍSTICAS, ASCENSÃO BLINDADA & XP
+      // ============================================================
+      function xpForNext(level) {
+        return Math.round(500 * Math.pow(1.5, level - 1));
+      }
+
+      function getAscensionMultipliers(towerState, statKey) {
+        const asc1 = Boolean(towerState && towerState.asc1);
+        const asc2 = Boolean(towerState && towerState.asc2);
+        const weakSpot = towerState && towerState.weakSpot ? towerState.weakSpot : null;
+
+        const mult1 = (!asc1 || weakSpot === statKey) ? 1 : 3;
+        const mult2 = asc2 ? FINAL_ASCENSION_MULT : 1; // ×9 inclusive nos Pontos Fracos
+
+        return {
+          mult1,
+          mult2,
+          total: Number.isFinite(mult1 * mult2) ? mult1 * mult2 : 1
+        };
+      }
+
+      function getTowerStats(tOrDef, lvlOverride) {
+        const def = tOrDef.def || tOrDef;
+        const level = Math.max(1, Number(lvlOverride || tOrDef.level || 1));
+        const weakSpot = Object.prototype.hasOwnProperty.call(WEAK_SPOT_BY_TYPE, def.id)
+          ? WEAK_SPOT_BY_TYPE[def.id]
+          : null;
+
+        const ascState = {
+          asc1: Boolean(tOrDef.asc1),
+          asc2: Boolean(tOrDef.asc2),
+          weakSpot
+        };
+
+        const levelMult = Math.pow(1.10, level - 1);
+        const dmgLevelMult = def.id === 'ballista' ? Math.pow(1.15, level - 1) : levelMult;
+        const areaLevelMult = def.id === 'pyro' ? Math.pow(1.03, level - 1) : levelMult;
+        const rateLevelMult = def.id === 'ballista' ? Math.pow(1.05, level - 1) : levelMult;
+        const dmgAsc = getAscensionMultipliers(ascState, 'damage').total;
+        const areaAsc = getAscensionMultipliers(ascState, 'area').total;
+        const rateAsc = getAscensionMultipliers(ascState, 'fireRate').total;
+        const hasAsc = ascState.asc1 || ascState.asc2;
+        const freezeMult = hasAsc ? 2 : 1;
+
+        const baseDmg = def.element === 'poison' ? 0 : (Number(def.damage) || 0);
+        const damage = baseDmg * dmgLevelMult * dmgAsc;
+        const range = (Number(def.rangeHex) || 6) * layout.hexR * areaLevelMult * areaAsc;
+        const fireRate = (Number(def.fireRate) || 1) * rateLevelMult * rateAsc;
+        const baseFreezeDuration = 3.0 + (level - 1) * 0.1;
+
+        return {
+          damage: Number.isFinite(damage) ? damage : baseDmg,
+          range: Number.isFinite(range) ? range : (def.rangeHex * layout.hexR),
+          fireRate: Number.isFinite(fireRate) ? fireRate : def.fireRate,
+          burnDps: 24 * levelMult * dmgAsc,
+          poisonDps: 15 * levelMult * dmgAsc,
+          slowFactor: Math.min(0.88, 0.55 + (level - 1) * 0.03),
+          freezeDuration: baseFreezeDuration * freezeMult,
+          freezeAoEMult: hasAsc ? 2 : 1,
+          chainCount: 2 + Math.floor((level - 1) * 0.6),
+          weakSpot
+        };
+      }
+
+      function grantXP(tower, amount) {
+        if (!tower || !Number.isFinite(amount) || amount <= 0) return;
+        tower.xp += amount;
+        let needed = xpForNext(tower.level);
+        while (tower.xp >= needed) {
+          tower.xp -= needed;
+          tower.level += 1;
+          AudioSys.playLevelUp();
+          spawnFloat(tower.x, tower.y - 16, `NV ${tower.level}!`, '#fde047');
+          needed = xpForNext(tower.level);
+        }
+      }
+
+      function getTowerAt(c, r) {
+        for (const t of state.towers) {
+          const fp = getTowerFootprint(t.col, t.row);
+          if (fp.some((h) => h.col === c && h.row === r)) return t;
+        }
+        return null;
+      }
+
+      function isBuildable(c, r) {
+        const fp = getTowerFootprint(c, r);
+        for (const h of fp) {
+          if (h.col < 0 || h.col >= GRID_COLS || h.row < 0 || h.row >= GRID_ROWS) return false;
+          if (layout.pathSet.has(keyOf(h.col, h.row))) return false;
+          if (getTowerAt(h.col, h.row)) return false;
+        }
+        return true;
+      }
+
+      function buildTower() {
+        if (!state.selectedTile || !state.selectedTowerType) return;
+        const { col, row } = state.selectedTile;
+        const def = TOWER_DEFS[state.selectedTowerType];
+        if (!def || !isBuildable(col, row)) return;
+        if (state.gold < def.cost) {
+          AudioSys.playUi('error');
+          showToast('Ouro insuficiente!');
+          return;
+        }
+        state.gold -= def.cost;
+        const p = hexToPixel(col, row);
+        state.towers.push({
+          col, row, x: p.x, y: p.y,
+          type: def.id, def,
+          level: 1, xp: 0, hits: 0, kills: 0,
+          asc1: false, asc2: false,
+          totalInvested: def.cost,
+          priority: 'first',
+          cooldown: 0, angle: 0, recoil: 0
+        });
+        state.selectedTowerType = null;
+        AudioSys.playBuild();
+        spawnFloat(p.x, p.y - 16, `-${def.cost}g`, '#fde047');
+        saveGame();
+        renderTowerBar();
+        updateHUD();
+        updateInspector();
+      }
+
+      function ascendTower() {
+        if (!state.selectedTile) return;
+        const t = getTowerAt(state.selectedTile.col, state.selectedTile.row);
+        if (!t) return;
+
+        if (!t.asc1) {
+          if (state.gold < ASCENSION_1_COST) { showToast('Ouro insuficiente para Ascensão!'); return; }
+          state.gold -= ASCENSION_1_COST;
+          t.asc1 = true;
+          t.totalInvested += ASCENSION_1_COST;
+          AudioSys.playLevelUp();
+          spawnFloat(t.x, t.y - 18, 'ASCENSÃO ×3!', '#fde047');
+          showToast(`${t.def.name}: Ascensão aplicada (×3, exceto Ponto Fraco; Gelo 2× duração e AoE).`);
+        } else if (!t.asc2) {
+          if (state.gold < FINAL_ASCENSION_COST) { showToast('Ouro insuficiente para Ascensão Final!'); return; }
+          state.gold -= FINAL_ASCENSION_COST;
+          t.asc2 = true;
+          t.totalInvested += FINAL_ASCENSION_COST;
+          AudioSys.playLevelUp();
+          spawnFloat(t.x, t.y - 18, `${FINAL_ASCENSION_LABEL} ×9!`, '#facc15');
+          showToast(`${t.def.name}: ${FINAL_ASCENSION_LABEL} aplicada (×9 em tudo)!`);
+        }
+        saveGame();
+        updateHUD();
+        updateInspector();
+      }
+
+      function sellTower() {
+        if (!state.selectedTile) return;
+        const t = getTowerAt(state.selectedTile.col, state.selectedTile.row);
+        if (!t) return;
+        const refund = Math.round(t.totalInvested * 0.72);
+        state.gold += refund;
+        state.towers = state.towers.filter((x) => x !== t);
+        AudioSys.playUi('sell');
+        spawnFloat(t.x, t.y - 14, `+${refund}g`, '#4ade80');
+        state.selectedTile = null;
+        saveGame();
+        renderTowerBar();
+        updateHUD();
+        updateInspector();
+      }
+
+      function spawnAnticipationBurst(queue) {
+        if (!Array.isArray(queue) || queue.length === 0) return;
+        const burstCount = Math.min(25, Math.max(6, Math.floor(queue.length * 0.25)));
+        let spawned = 0;
+        for (let i = 0; i < burstCount && queue.length > 0; i++) {
+          const id = queue.shift();
+          if (!id || id === '__gap__') continue;
+          const progressOffset = Math.max(0, 0.032 - spawned * 0.0032);
+          spawnEnemy(id, progressOffset);
+          spawned++;
+        }
+      }
+
+      function startNextWave() {
+        if (state.gameOver) return;
+        const wasActive = state.waveActive;
+        state.wave += 1;
+        state.waveActive = true;
+        if (wasActive) {
+          state.stackedWaves += 1;
+        } else {
+          state.stackedWaves = 0;
+          state.waveLostLife = false;
+        }
+        state.paused = false;
+
+        const w = state.wave;
+
+        // Onda 25: Especial - 25 Titãs + 1 Boss Secreto no final
+        if (w === 25) {
+          const titansQueue = [];
+          for (let i = 0; i < 25; i++) {
+            titansQueue.push('titan');
+          }
+          for (let g = 0; g < 5; g++) titansQueue.push('__gap__');
+          titansQueue.push('boss');
+          showToast(wasActive ? `🔥 Onda 25 acumulada! 25 Titãs + Chefe Secreto!` : `⚠️ Onda 25: 25 Titãs + Chefe Secreto!`);
+          if (wasActive) spawnAnticipationBurst(titansQueue);
+          state.spawnQueue = state.spawnQueue.concat(titansQueue);
+          state.spawnTimer = wasActive ? 0.06 : 0.2;
+          updateHUD();
+          return;
+        }
+
+        // Onda de Boss (a cada 10 ondas): Boss sozinho
+        if (w % 10 === 0) {
+          showToast(wasActive ? `🔥 Onda ${w} acumulada! BOSS Soberano Aegis sozinho!` : `⚠️ Onda ${w}: BOSS Soberano Aegis!`);
+          if (wasActive) spawnEnemy('boss', 0.015);
+          else state.spawnQueue = state.spawnQueue.concat(['boss']);
+          state.spawnTimer = wasActive ? 0.06 : 0.2;
+          updateHUD();
+          return;
+        }
+
+        // Pontuação de dificuldade de cada mob = xpMult já calibrado no ENEMY_ARCHETYPES
+        const diffOf = (id) => {
+          const a = ENEMY_ARCHETYPES.find((e) => e.id === id);
+          return (a && typeof a.xpMult === 'number') ? a.xpMult : 1.0;
+        };
+
+        // Orçamento total de dificuldade da onda (suave e consistente)
+        const baseCount = Math.min(108, (9 + Math.floor(w * 2.5)) * 2);
+        const avgDiff = 1.08;
+        const waveBudget = baseCount * avgDiff;
+
+        // Especiais por intervalo fixo
+        const hasTitan = (w % 5 === 0);      // Titãs a cada 5 waves (no meio da galera)
+        const hasPatriarca = (w % 3 === 0);  // Patriarcas a cada 3 waves
+
+        const specials = [];
+        if (hasTitan) {
+          const tCount = Math.min(4, 1 + Math.floor(w / 10));
+          for (let i = 0; i < tCount; i++) specials.push('titan');
+        }
+        if (hasPatriarca) {
+          const pCount = Math.min(6, 2 + Math.floor(w / 6));
+          for (let i = 0; i < pCount; i++) specials.push('splitter');
+        }
+
+        // Exceção propositadamente desequilibrada (Onda 15):
+        // ignora o desconto dos especiais no orçamento, mantendo a horda cheia + Titãs + Patriarcas + Boss!
+        const isUnbalancedException = (w === 15);
+        let remainingBudget = waveBudget;
+        if (!isUnbalancedException) {
+          for (const sid of specials) remainingBudget -= diffOf(sid);
+          remainingBudget = Math.max(8, remainingBudget);
+        }
+
+        // Pool de mobs comuns (sem Boss, sem Titã, sem Patriarca)
+        const pool = ENEMY_ARCHETYPES.filter((e) => !e.isBoss && e.id !== 'splitter' && e.id !== 'titan');
+        const queue = [];
+        let i = 0;
+        while (remainingBudget > 0 && queue.length < 108) {
+          let arch = pool[(i + w) % pool.length];
+          if (w >= 2 && i % 4 === 0) arch = ENEMY_ARCHETYPES.find((e) => e.id === 'swarm');
+          if (w >= 4 && i % 5 === 2) arch = ENEMY_ARCHETYPES.find((e) => e.id === 'armored');
+          const d = arch.xpMult || 1.0;
+          if (remainingBudget - d < -0.25 && queue.length > 0) break;
+          queue.push(arch.id);
+          remainingBudget -= d;
+          i++;
+        }
+
+        // Intercala Patriarcas e Titãs no meio da onda
+        if (specials.length > 0) {
+          const step = Math.max(1, Math.floor(queue.length / (specials.length + 1)));
+          specials.forEach((sid, idx) => {
+            const insertPos = Math.min(queue.length, (idx + 1) * step + idx);
+            queue.splice(insertPos, 0, sid);
+          });
+        }
+
+        // Mensagens e Boss surpresa na onda de exceção (15)
+        if (isUnbalancedException) {
+          for (let g = 0; g < 5; g++) queue.push('__gap__');
+          queue.push('boss');
+          showToast(wasActive ? `🔥 Onda ${w} acumulada! CAOS TOTAL: Horda + Titãs + Patriarcas + Boss!` : `⚠️ Onda ${w}: Horda completa + Titãs + Patriarcas + Chefe Surpresa!`);
+        } else if (hasTitan && hasPatriarca) {
+          showToast(wasActive ? `🔥 Onda ${w} acumulada! (Titãs + Patriarcas)` : `⚠️ Onda ${w}: Titãs e Patriarcas na área!`);
+        } else if (hasTitan) {
+          showToast(wasActive ? `🔥 Onda ${w} acumulada! (+Titãs)` : `⚠️ Onda ${w}: Titãs no meio da horda!`);
+        } else if (hasPatriarca) {
+          showToast(wasActive ? `🔥 Onda ${w} acumulada! (+Patriarcas)` : `⚠️ Onda ${w}: Patriarcas a caminho!`);
+        } else {
+          showToast(wasActive ? `Onda ${w} acumulada! (${state.spawnQueue.length + queue.length} na fila)` : `Onda ${w} iniciada!`);
+        }
+
+        if (wasActive) spawnAnticipationBurst(queue);
+        state.spawnQueue = state.spawnQueue.concat(queue);
+        state.spawnTimer = wasActive ? 0.06 : 0.2;
+        updateHUD();
+      }
+
+      function spawnEnemy(archId, startProgress = 0) {
+        const arch = ENEMY_ARCHETYPES.find((e) => e.id === archId) || ENEMY_ARCHETYPES[0];
+        const w = state.wave;
+        const hpScale = Math.pow(1.22, Math.max(0, w - 1)) * (1 + (w - 1) * 0.14);
+        const spdScale = Math.min(1.55, 1 + (w - 1) * 0.024);
+        const armorBoost = Math.min(0.45, (w - 1) * 0.015);
+        const maxHp = Math.round(arch.hp * hpScale);
+        const pos = sampleSpline(startProgress);
+
+        state.enemies.push({
+          id: Math.random().toString(36).slice(2, 9),
+          arch, x: pos.x, y: pos.y, angle: pos.angle,
+          progress: startProgress,
+          hp: maxHp, maxHp,
+          speed: arch.speed * spdScale,
+          reward: arch.reward + Math.floor(w * 0.5),
+          armor: Math.min(0.75, arch.armor + armorBoost),
+          radius: arch.radius, color: arch.color,
+          isBoss: !!arch.isBoss,
+          bossHealed: false,
+          healPulse: 0,
+          regen: (arch.regen || 0) * (1 + w * 0.1),
+          split: !!arch.split && startProgress === 0,
+          freezeTimer: 0, slowFactor: 0,
+          stunTimer: 0,
+          burnTimer: 0, burnDps: 0, burnSource: null,
+          poisonDps: 0, poisonSource: null,
+          hitFlash: 0
+        });
+      }
+
+      function damageEnemy(e, amount, tower, isTrue = false, triggerFlash = true) {
+        if (!e || e.hp <= 0 || e._countedKill) return false;
+        const dmg = amount * (1 - (isTrue ? 0 : e.armor));
+        e.hp -= dmg;
+        if (triggerFlash) e.hitFlash = 0.09;
+        if (tower && dmg > 0) {
+          tower.hits += 1;
+          const baseHitXp = Math.min(4, 0.35 + dmg * 0.03);
+          const xpGain = (tower.type === 'pyro' || tower.type === 'alchemist') ? (baseHitXp / 7) * 0.5 : baseHitXp;
+          grantXP(tower, xpGain);
+        }
+        if (e.hp <= 0) {
+          return onEnemyKilled(e, tower);
+        }
+        return false;
+      }
+
+      function onEnemyKilled(e, tower) {
+        if (!e || e._countedKill) return false;
+        e._countedKill = true;
+        e.hp = 0;
+
+        state.totalKills = (Number(state.totalKills) || 0) + 1;
+        state.gold = (Number(state.gold) || 0) + (Number(e.reward) || 0);
+        syncGoldHUD();
+
+        spawnFloat(e.x, e.y - 11, `+${e.reward}g`, '#fde047');
+        if (tower) {
+          tower.kills += 1;
+          const xpMult = (e.arch && typeof e.arch.xpMult === 'number') ? e.arch.xpMult : 1;
+          grantXP(tower, Math.round(100 * xpMult));
+        }
+        if (e.split) {
+          spawnEnemy('swarm', Math.max(0, e.progress - 0.012));
+          spawnEnemy('swarm', Math.min(0.98, e.progress + 0.008));
+        }
+        for (let i = 0; i < (e.isBoss ? 22 : 8); i++) {
+          const a = Math.random() * Math.PI * 2;
+          const s = 25 + Math.random() * 80;
+          state.particles.push({
+            x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+            life: 0.4 + Math.random() * 0.25, maxLife: 0.65,
+            color: e.color, size: 2 + Math.random() * 2.5
+          });
+        }
+        return true;
+      }
+
+      function update(dt) {
+        for (const d of state.ambientDust) {
+          d.x += d.vx * dt; d.y += d.vy * dt;
+          if (d.y < -10) { d.y = layout.height + 10; d.x = Math.random() * layout.width; }
+          if (d.x < -10) d.x = layout.width + 10;
+          if (d.x > layout.width + 10) d.x = -10;
+        }
+
+        if (state.paused || state.gameOver) return;
+        const simDt = dt * state.speed;
+
+        if (state.waveActive && state.spawnQueue.length > 0) {
+          state.spawnTimer -= simDt;
+          if (state.spawnTimer <= 0) {
+            const nextId = state.spawnQueue.shift();
+            if (nextId !== '__gap__') spawnEnemy(nextId);
+            const baseInterval = Math.max(0.18, 0.55 - state.wave * 0.014);
+            state.spawnTimer = state.stackedWaves > 0 ? Math.max(0.06, baseInterval * 0.45) : baseInterval;
+          }
+        }
+
+        for (let i = state.fireZones.length - 1; i >= 0; i--) {
+          const z = state.fireZones[i];
+          z.life -= simDt;
+          if (z.life <= 0) { state.fireZones.splice(i, 1); continue; }
+          for (const e of state.enemies) {
+            if (e.hp > 0 && Math.hypot(e.x - z.x, e.y - z.y) <= z.radius) {
+              damageEnemy(e, z.dps * simDt, z.tower, false, false);
+            }
+          }
+        }
+
+        for (let i = state.lightningArcs.length - 1; i >= 0; i--) {
+          state.lightningArcs[i].life -= simDt;
+          if (state.lightningArcs[i].life <= 0) state.lightningArcs.splice(i, 1);
+        }
+
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
+          if (e.hitFlash > 0) e.hitFlash -= simDt;
+          if (e.freezeTimer > 0) e.freezeTimer -= simDt;
+          if (e.stunTimer > 0) e.stunTimer = Math.max(0, e.stunTimer - simDt);
+          if (e.burnTimer > 0) {
+            e.burnTimer -= simDt;
+            damageEnemy(e, e.burnDps * simDt, e.burnSource, false, false);
+            if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
+          }
+          if (e.poisonDps > 0) {
+            damageEnemy(e, e.poisonDps * simDt, e.poisonSource, true, false);
+            if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
+          }
+          if (e.healPulse > 0) e.healPulse = Math.max(0, e.healPulse - simDt);
+          if (e.isBoss && !e.bossHealed && e.hp > 0 && e.hp < e.maxHp * 0.33) {
+            e.bossHealed = true;
+            const frac = (1 / 3) + Math.random() * (1 / 3);
+            const healAmount = Math.round(e.maxHp * frac);
+            e.hp = Math.min(e.maxHp, e.hp + healAmount);
+            e.healPulse = 0.9;
+            AudioSys.playHeal();
+            spawnFloat(e.x, e.y - e.radius - 14, `CURA +${healAmount}`, '#4ade80');
+            for (let k = 0; k < 18; k++) {
+              const a = (Math.PI * 2 * k) / 18;
+              const spd = 40 + Math.random() * 65;
+              state.particles.push({
+                x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+                life: 0.55, maxLife: 0.55, color: '#4ade80', size: 3.2
+              });
+            }
+          }
+          if (e.regen > 0 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.regen * simDt);
+
+          const mult = e.stunTimer > 0 ? 0 : (e.freezeTimer > 0 ? (1 - e.slowFactor) : 1);
+          e.progress += (e.speed * mult * simDt) / layout.splineTotalLen;
+
+          if (e.progress >= 1) {
+            state.enemies.splice(i, 1);
+            state.lives = Math.max(0, state.lives - 1);
+            state.intactStreak = 0;
+            state.waveLostLife = true;
+            AudioSys.playDamage(state.lives);
+            showToast('Inimigo atingiu o Núcleo! Bônus zerado.');
+            if (state.lives <= 0) {
+              state.gameOver = true;
+              AudioSys.playGameOver();
+              openGameOver();
+            }
+            saveGame();
+            updateHUD();
+            continue;
+          }
+
+          const pos = sampleSpline(e.progress);
+          e.x = pos.x; e.y = pos.y; e.angle = pos.angle;
+        }
+
+        for (const t of state.towers) {
+          const st = getTowerStats(t);
+          if (t.cooldown > 0) t.cooldown -= simDt;
+          if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - simDt * 18);
+
+          // Piromante: lança-chamas puramente em área contínua sem mirar em inimigos
+          if (t.type === 'pyro') {
+            if (t.cooldown <= 0) {
+              let hitAny = false;
+              for (const e of state.enemies) {
+                if (e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) <= st.range) {
+                  damageEnemy(e, st.damage, t, false, false);
+                  e.burnTimer = Math.max(e.burnTimer, 1.5);
+                  e.burnDps = Math.max(e.burnDps, st.burnDps * 0.5);
+                  e.burnSource = t;
+                  hitAny = true;
+                }
+              }
+              if (hitAny) {
+                t.cooldown = 1 / Math.max(0.1, st.fireRate);
+                AudioSys.playShot('pyro', 'fire');
+                state.fireZones.push({ x: t.x, y: t.y, radius: st.range * 0.9, dps: st.burnDps * 0.4, life: 0.35, tower: t });
+              }
+            }
+            continue;
+          }
+
+          let target = null, bestScore = -Infinity;
+          for (const e of state.enemies) {
+            if (e.hp <= 0) continue;
+            const d = Math.hypot(e.x - t.x, e.y - t.y);
+            if (d > st.range) continue;
+            let score = 0;
+            if (t.priority === 'first') score = e.progress;
+            else if (t.priority === 'last') score = -e.progress;
+            else if (t.priority === 'strongest') score = e.hp;
+            else if (t.priority === 'closest') score = -d;
+            if (score > bestScore) { bestScore = score; target = e; }
+          }
+
+          if (target) {
+            t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+            if (t.cooldown <= 0) {
+              t.cooldown = 1 / Math.max(0.1, st.fireRate);
+              t.recoil = 4.5;
+              AudioSys.playShot(t.type, t.def.element);
+              state.projectiles.push({
+                x: t.x + Math.cos(t.angle) * 10,
+                y: t.y + Math.sin(t.angle) * 10,
+                target,
+                speed: t.def.style === 'fast' ? 560 : (t.def.style === 'heavy' ? 420 : 480),
+                tower: t, stats: st
+              });
+            }
+          }
+        }
+
+        for (let i = state.projectiles.length - 1; i >= 0; i--) {
+          const p = state.projectiles[i];
+          if (!p.target || p.target.hp <= 0) { state.projectiles.splice(i, 1); continue; }
+          const dx = p.target.x - p.x, dy = p.target.y - p.y;
+          const d = Math.hypot(dx, dy);
+          const step = p.speed * simDt;
+          if (d <= step + p.target.radius) {
+            applyImpact(p, p.target);
+            state.projectiles.splice(i, 1);
+          } else {
+            p.x += (dx / d) * step; p.y += (dy / d) * step;
+          }
+        }
+
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.life -= simDt; pt.x += pt.vx * simDt; pt.y += pt.vy * simDt;
+          if (pt.life <= 0) state.particles.splice(i, 1);
+        }
+        for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = state.floatingTexts[i];
+          ft.life -= simDt; ft.y -= 24 * simDt;
+          if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+        }
+
+        if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
+          const wavesCleared = 1 + Math.max(0, state.stackedWaves || 0);
+          const firstWaveOfBundle = state.wave - wavesCleared + 1;
+          let bonus = 0;
+          for (let wIdx = firstWaveOfBundle; wIdx <= state.wave; wIdx++) {
+            bonus += 22 + wIdx * 6;
+          }
+          state.waveActive = false;
+          state.stackedWaves = 0;
+          state.gold += bonus;
+
+          if (!state.waveLostLife) {
+            state.intactStreak += wavesCleared;
+            let livesGained = 0;
+            while (state.intactStreak >= STREAK_GOAL) {
+              state.intactStreak -= STREAK_GOAL;
+              state.lives += 1;
+              livesGained += 1;
+            }
+            if (livesGained > 0) {
+              AudioSys.playLevelUp();
+              showToast(`🎉 +${livesGained} Vida(s) extra por ondas intactas! (${state.lives} vidas)`);
+            } else {
+              showToast(wavesCleared > 1
+                ? `${wavesCleared} ondas antecipadas limpas! +${bonus}g (Intacto: ${state.intactStreak}/10)`
+                : `Onda ${state.wave} limpa! +${bonus}g (Intacto: ${state.intactStreak}/10)`);
+            }
+          } else {
+            showToast(wavesCleared > 1
+              ? `${wavesCleared} ondas limpas (com perda de vida)! +${bonus}g`
+              : `Onda ${state.wave} limpa! +${bonus}g`);
+          }
+          state.waveLostLife = false;
+          saveGame();
+          updateHUD();
+        }
+
+        if (state.selectedTile) updateInspector();
+      }
+
+      function applyImpact(p, target) {
+        const t = p.tower, s = p.stats, elem = t.def.element;
+        if (!elem) {
+          damageEnemy(target, s.damage, t, false);
+        } else if (elem === 'ice') {
+          damageEnemy(target, s.damage * 0.85, t, false);
+          const iceRadius = layout.hexR * 6.5 * (s.freezeAoEMult || 1);
+          state.fireZones.push({ x: target.x, y: target.y, radius: iceRadius * 0.85, dps: 0, life: 0.45, tower: t });
+          for (const e of state.enemies) {
+            if (e.hp > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= iceRadius) {
+              e.freezeTimer = s.freezeDuration;
+              e.slowFactor = Math.min(0.975, s.slowFactor * 1.25);
+            }
+          }
+        } else if (elem === 'fire') {
+          damageEnemy(target, s.damage, t, false);
+          state.fireZones.push({ x: target.x, y: target.y, radius: layout.hexR * 3.8, dps: s.burnDps, life: 2.7, tower: t });
+          target.burnTimer = Math.max(target.burnTimer, 2.2);
+          target.burnDps = Math.max(target.burnDps, s.burnDps * 0.7);
+          target.burnSource = t;
+        } else if (elem === 'lightning') {
+          damageEnemy(target, s.damage * 1.25, t, false);
+          target.stunTimer = Math.max(target.stunTimer || 0, 0.1);
+          const visited = new Set([target.id]);
+          let prev = target;
+          const pts = [{ x: t.x, y: t.y }, { x: target.x, y: target.y }];
+          for (let c = 0; c < s.chainCount; c++) {
+            const chance = Math.max(0.25, 0.85 - c * 0.16);
+            if (Math.random() > chance) break;
+            let near = null, best = layout.hexR * 6.8;
+            for (const e of state.enemies) {
+              if (e.hp <= 0 || visited.has(e.id)) continue;
+              const d = Math.hypot(e.x - prev.x, e.y - prev.y);
+              if (d < best) { best = d; near = e; }
+            }
+            if (!near) break;
+            visited.add(near.id);
+            pts.push({ x: near.x, y: near.y });
+            damageEnemy(near, s.damage * Math.pow(0.80, c + 1), t, false);
+            near.stunTimer = Math.max(near.stunTimer || 0, 0.1);
+            prev = near;
+          }
+          state.lightningArcs.push({ points: pts, life: 0.22 });
+        } else if (elem === 'poison') {
+          for (const e of state.enemies) {
+            if (e.hp > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= layout.hexR * 2.2) {
+              e.poisonDps = Math.max(e.poisonDps, s.poisonDps);
+              e.poisonSource = t;
+            }
+          }
+        }
+      }
+
+      function drawHex(cx, cy, r) {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 6;
+          const x = cx + r * Math.cos(a);
+          const y = cy + r * Math.sin(a);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+
+      function render(timeSec) {
+        const vw = layout.width, vh = layout.height;
+        const bg = ctx.createLinearGradient(0, 0, 0, vh);
+        bg.addColorStop(0, '#1d3b5c');
+        bg.addColorStop(0.5, '#2a5478');
+        bg.addColorStop(1, '#1f4463');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, vw, vh);
+
+        for (const d of state.ambientDust) {
+          ctx.fillStyle = `rgba(224, 242, 254, ${d.a})`;
+          ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        const r = layout.hexR;
+        for (let row = 0; row < GRID_ROWS; row++) {
+          for (let col = 0; col < GRID_COLS; col++) {
+            const p = hexToPixel(col, row);
+            const isRoad = layout.pathSet.has(keyOf(col, row));
+            if (isRoad) {
+              drawHex(p.x, p.y, r - 0.5);
+              ctx.fillStyle = 'rgba(216, 204, 180, 0.14)';
+              ctx.fill();
+            } else {
+              drawHex(p.x, p.y + 1.1, r - 0.5);
+              ctx.fillStyle = 'rgba(12, 30, 50, 0.35)';
+              ctx.fill();
+
+              drawHex(p.x, p.y, r - 0.5);
+              ctx.fillStyle = '#336185';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(186, 230, 253, 0.24)';
+              ctx.lineWidth = 0.7;
+              ctx.stroke();
+            }
+          }
+        }
+
+        const pts = layout.splineSamples;
+        if (pts.length > 1) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const trace = () => {
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          };
+          const roadW = r * 3.1;
+          trace(); ctx.strokeStyle = 'rgba(12, 28, 46, 0.44)'; ctx.lineWidth = roadW * 1.12; ctx.stroke();
+          trace(); ctx.strokeStyle = '#b8a88a'; ctx.lineWidth = roadW * 0.98; ctx.stroke();
+          trace(); ctx.strokeStyle = '#d8ccb4'; ctx.lineWidth = roadW * 0.78; ctx.stroke();
+          trace();
+          ctx.strokeStyle = 'rgba(71, 85, 105, 0.36)';
+          ctx.lineWidth = Math.max(1.5, r * 0.16);
+          ctx.setLineDash([7, 13]);
+          ctx.lineDashOffset = -timeSec * 30;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+
+          const s = pts[0], e = pts[pts.length - 1];
+          const gp = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, r * 2.1);
+          gp.addColorStop(0, '#f5d0fe'); gp.addColorStop(0.5, '#a855f7'); gp.addColorStop(1, 'rgba(168,85,247,0)');
+          ctx.fillStyle = gp;
+          ctx.beginPath(); ctx.arc(s.x, s.y, r * 2.1, 0, Math.PI * 2); ctx.fill();
+
+          const gc = ctx.createRadialGradient(e.x, e.y, 2, e.x, e.y, r * 2.3);
+          gc.addColorStop(0, '#fef08a'); gc.addColorStop(0.45, '#38bdf8'); gc.addColorStop(1, 'rgba(56,189,248,0)');
+          ctx.fillStyle = gc;
+          ctx.beginPath(); ctx.arc(e.x, e.y, r * 2.3, 0, Math.PI * 2); ctx.fill();
+        }
+
+        for (const z of state.fireZones) {
+          const isIce = z.tower && z.tower.def && z.tower.def.element === 'ice';
+          const g = ctx.createRadialGradient(z.x, z.y, 2, z.x, z.y, z.radius);
+          if (isIce) {
+            g.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+            g.addColorStop(1, 'rgba(14, 165, 233, 0)');
+          } else {
+            g.addColorStop(0, 'rgba(251, 146, 60, 0.42)');
+            g.addColorStop(1, 'rgba(234, 88, 12, 0)');
+          }
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.fill();
+        }
+
+        if (state.selectedTile) {
+          const { col, row } = state.selectedTile;
+          const existing = getTowerAt(col, row);
+          const centerCol = existing ? existing.col : col;
+          const centerRow = existing ? existing.row : row;
+          const p = hexToPixel(centerCol, centerRow);
+          const fp = getTowerFootprint(centerCol, centerRow);
+          const valid = !existing && isBuildable(col, row);
+
+          for (const h of fp) {
+            if (h.col < 0 || h.col >= GRID_COLS || h.row < 0 || h.row >= GRID_ROWS) continue;
+            const hp = hexToPixel(h.col, h.row);
+            drawHex(hp.x, hp.y, r - 0.5);
+            ctx.fillStyle = existing
+              ? 'rgba(250, 204, 21, 0.22)'
+              : (valid ? 'rgba(74, 222, 128, 0.28)' : 'rgba(248, 113, 113, 0.34)');
+            ctx.fill();
+            ctx.strokeStyle = existing ? '#facc15' : (valid ? '#4ade80' : '#f87171');
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+
+          if (existing) {
+            const st = getTowerStats(existing);
+            ctx.save();
+            ctx.beginPath(); ctx.arc(existing.x, existing.y, st.range, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.08)'; ctx.fill();
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
+            ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.restore();
+          } else if (state.selectedTowerType && valid) {
+            const def = TOWER_DEFS[state.selectedTowerType];
+            const st = getTowerStats(def, 1);
+            ctx.save();
+            ctx.beginPath(); ctx.arc(p.x, p.y, st.range, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(74, 222, 128, 0.10)'; ctx.fill();
+            ctx.strokeStyle = 'rgba(74, 222, 128, 0.72)';
+            ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.restore();
+
+            ctx.save();
+            ctx.globalAlpha = 0.62;
+            drawTower(p.x, p.y, 0, 0, def, 1, false, false);
+            ctx.restore();
+          }
+        }
+
+        for (const t of state.towers) drawTower(t.x, t.y, t.angle, t.recoil, t.def, t.level, t.asc1, t.asc2);
+
+        for (const e of state.enemies) {
+          ctx.save();
+          const activeElemColors = [];
+          if (e.burnTimer > 0) activeElemColors.push('#ea580c');   // alaranjado opaco (fogo)
+          if (e.poisonDps > 0) activeElemColors.push('#16a34a');  // verde opaco (veneno)
+          if (e.freezeTimer > 0) activeElemColors.push('#2563eb'); // azul opaco (gelo)
+          if (e.stunTimer > 0) activeElemColors.push('#eab308');   // amarelo opaco (raio/paralisia)
+
+          if (activeElemColors.length === 1) {
+            ctx.fillStyle = activeElemColors[0];
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+          } else if (activeElemColors.length > 1) {
+            const slice = (Math.PI * 2) / activeElemColors.length;
+            for (let s = 0; s < activeElemColors.length; s++) {
+              ctx.fillStyle = activeElemColors[s];
+              ctx.beginPath();
+              ctx.moveTo(e.x, e.y);
+              ctx.arc(e.x, e.y, e.radius, s * slice, (s + 1) * slice);
+              ctx.closePath();
+              ctx.fill();
+            }
+          } else if (e.hitFlash > 0) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = e.color;
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+          }
+
+          const isTitan = e.arch && e.arch.id === 'titan';
+          ctx.lineWidth = e.isBoss ? 2.8 : (isTitan ? 4.5 : 1.5);
+          ctx.strokeStyle = e.isBoss ? '#fde047' : (isTitan ? '#fdf2f8' : '#0f172a');
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.stroke();
+
+          if (e.healPulse > 0) {
+            const pRatio = 1 - (e.healPulse / 0.9);
+            ctx.save();
+            ctx.strokeStyle = `rgba(74, 222, 128, ${Math.max(0, e.healPulse / 0.9)})`;
+            ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 6 + pRatio * 22, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+
+          if (e.freezeTimer > 0) {
+            ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 2.8, 0, Math.PI * 2); ctx.stroke();
+          }
+          if (e.poisonDps > 0) {
+            ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 1.6;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 4.8, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          if (e.stunTimer > 0) {
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 3.6, 0, Math.PI * 2); ctx.stroke();
+          }
+
+          const bw = Math.max(18, e.radius * 2.2);
+          const ratio = Math.max(0, e.hp / e.maxHp);
+          ctx.fillStyle = 'rgba(2,6,23,0.8)';
+          ctx.fillRect(e.x - bw * 0.5, e.y - e.radius - 9, bw, 4);
+          ctx.fillStyle = ratio > 0.5 ? '#4ade80' : (ratio > 0.25 ? '#facc15' : '#f87171');
+          ctx.fillRect(e.x - bw * 0.5, e.y - e.radius - 9, bw * ratio, 4);
+          ctx.restore();
+        }
+
+        for (const arc of state.lightningArcs) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(216, 180, 254, ${Math.min(1, arc.life * 4.5)})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          arc.points.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x + (Math.random() - 0.5) * 9, pt.y + (Math.random() - 0.5) * 9);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const p of state.projectiles) {
+          const style = p.tower.def.style;
+          const radius = style === 'heavy' ? 2.0 : (style === 'fast' ? 1.0 : 1.5);
+          ctx.fillStyle = p.tower.def.accent;
+          ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, Math.PI * 2); ctx.fill();
+        }
+
+        for (const pt of state.particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.font = '800 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        for (const ft of state.floatingTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawTower(x, y, angle, recoil, def, level, asc1, asc2) {
+        const r = Math.max(12, layout.hexR * 1.95);
+        ctx.save();
+        ctx.translate(x, y);
+
+        drawHex(0, 2.5, r * 1.06);
+        ctx.fillStyle = 'rgba(0,0,0,0.32)';
+        ctx.fill();
+
+        drawHex(0, 0, r * 1.02);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = asc2 ? 3.2 : (asc1 ? 2.6 : 2);
+        ctx.strokeStyle = asc2 ? '#facc15' : (asc1 ? '#e2e8f0' : def.color);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.stroke();
+
+        ctx.rotate(angle);
+        ctx.fillStyle = def.color;
+        const len = def.style === 'heavy' ? r * 1.05 : r * 0.80;
+        const thick = def.style === 'heavy' ? 6.5 : (def.style === 'fast' ? 3.8 : 5.0);
+        ctx.fillRect(-recoil, -thick * 0.5, len, thick);
+
+        ctx.rotate(-angle);
+        ctx.fillStyle = def.accent;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2); ctx.fill();
+
+        if (level > 1) {
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 9px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(level), 0, 3);
+        }
+        ctx.restore();
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+      }
+
+      function spawnFloat(x, y, text, color) {
+        state.floatingTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+      }
+
+      function syncPlayButton() {
+        const btn = document.getElementById('btnPlayPause');
+        if (!btn) return;
+        if (!state.waveActive || state.paused) {
+          btn.classList.remove('is-playing');
+          btn.title = !state.waveActive ? `Iniciar Onda ${state.wave + 1}` : 'Retomar onda';
+          btn.innerHTML = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>';
+        } else {
+          btn.classList.add('is-playing');
+          btn.title = 'Pausar onda';
+          btn.innerHTML = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+        }
+      }
+
+      function syncSpeedButton() {
+        const btn = document.getElementById('btnSpeed');
+        if (!btn) return;
+        btn.classList.toggle('is-fast', state.speed > 1);
+        btn.title = `Velocidade: ${state.speed}x`;
+        btn.innerHTML = `<span class="text-[10px] font-black leading-none">${state.speed}x</span>`;
+      }
+
+      let lastHudGold = null;
+
+      function syncGoldHUD(force = false) {
+        const goldEl = document.getElementById('hudGold');
+        if (!goldEl) return;
+        const current = Math.floor(Number(state.gold) || 0);
+        if (force || current !== lastHudGold) {
+          lastHudGold = current;
+          goldEl.textContent = String(current);
+        }
+      }
+
+      function updateHUD() {
+        syncGoldHUD(true);
+        document.getElementById('hudLives').textContent = String(state.lives);
+        document.getElementById('hudStreak').textContent = String(state.intactStreak);
+        document.getElementById('hudWave').textContent = String(state.wave);
+        document.getElementById('btnSound').textContent = AudioSys.enabled ? '🔊' : '🔇';
+
+        const banner = document.getElementById('waveBanner');
+        if (state.gameOver) banner.textContent = 'Fim de Jogo';
+        else if (state.waveActive) banner.textContent = state.paused ? `Onda ${state.wave} (Pausada)` : `Onda ${state.wave} em curso`;
+        else banner.textContent = `Aguardando Onda ${state.wave + 1}`;
+
+        syncPlayButton();
+        syncSpeedButton();
+      }
+
+      function renderTowerBar() {
+        const bar = document.getElementById('towerBar');
+        bar.innerHTML = '';
+        for (const id of TOWER_ORDER) {
+          const def = TOWER_DEFS[id];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `tower-card flex flex-col items-center justify-center px-2.5 py-1 rounded-xl min-w-[72px] shrink-0 ${state.selectedTowerType === id ? 'selected' : ''}`;
+          btn.innerHTML = `${def.svg}<span class="text-[10px] font-bold text-slate-100 leading-tight whitespace-nowrap mt-0.5">${def.name}</span><span class="text-[9px] font-bold text-amber-300 tabular-nums">${def.cost}g</span>`;
+          btn.addEventListener('click', () => {
+            AudioSys.playUi('select');
+            state.selectedTowerType = state.selectedTowerType === id ? null : id;
+            renderTowerBar();
+            updateInspector();
+          });
+          bar.appendChild(btn);
+        }
+      }
+
+      function updateInspector() {
+        const insp = document.getElementById('towerInspector');
+        const tile = state.selectedTile;
+        if (!tile) { insp.style.display = 'none'; return; }
+
+        const existing = getTowerAt(tile.col, tile.row);
+        const canBuild = !existing && isBuildable(tile.col, tile.row) && !!state.selectedTowerType;
+        if (!existing && !canBuild) { insp.style.display = 'none'; return; }
+
+        insp.style.display = 'flex';
+        const btnBuild = document.getElementById('btnBuild');
+        const btnAsc = document.getElementById('btnAscend');
+        const btnSell = document.getElementById('btnSell');
+        const prio = document.getElementById('inspPriority');
+
+        if (existing) {
+          const st = getTowerStats(existing);
+          const need = xpForNext(existing.level);
+          const ascTag = existing.asc2 ? ` • ${FINAL_ASCENSION_LABEL}` : (existing.asc1 ? ' • Ascensão' : '');
+          document.getElementById('inspName').textContent = existing.def.name;
+          document.getElementById('inspBadge').textContent = `Nv. ${existing.level}${ascTag}`;
+          document.getElementById('inspRole').textContent = existing.def.role;
+          document.getElementById('inspStats').innerHTML = `
+            <span>Dano: <b>${existing.def.element === 'poison' ? '0 (Ven∞)' : st.damage.toFixed(1)}</b></span>
+            <span>Área: <b>${Math.round(st.range)}</b></span>
+            <span>Cad.: <b>${st.fireRate.toFixed(2)}/s</b></span>
+            <span>Hits/Kills: <b>${existing.hits}/${existing.kills}</b></span>
+          `;
+          document.getElementById('inspXpBar').style.width = `${Math.min(100, (existing.xp / need) * 100)}%`;
+          document.getElementById('inspXpText').textContent = `XP ${Math.floor(existing.xp)}/${need}`;
+          prio.value = existing.priority;
+          prio.disabled = false;
+
+          btnBuild.style.display = 'none';
+          if (!existing.asc1) {
+            btnAsc.style.display = 'inline-block';
+            btnAsc.textContent = `Ascensão (${ASCENSION_1_COST.toLocaleString('pt-BR')}g)`;
+            btnAsc.disabled = state.gold < ASCENSION_1_COST;
+          } else if (!existing.asc2) {
+            btnAsc.style.display = 'inline-block';
+            btnAsc.innerHTML = `${FINAL_ASCENSION_LABEL}<br>(${FINAL_ASCENSION_COST.toLocaleString('pt-BR')}g)`;
+            btnAsc.disabled = state.gold < FINAL_ASCENSION_COST;
+          } else {
+            btnAsc.style.display = 'none';
+          }
+
+          btnSell.disabled = false;
+          btnSell.textContent = `VENDER (+${Math.round(existing.totalInvested * 0.72)}g)`;
+        } else {
+          const def = TOWER_DEFS[state.selectedTowerType];
+          const st = getTowerStats(def, 1);
+          document.getElementById('inspName').textContent = def.name;
+          document.getElementById('inspBadge').textContent = `${def.cost}g`;
+          document.getElementById('inspRole').textContent = def.desc;
+          document.getElementById('inspStats').innerHTML = `
+            <span>Dano: <b>${def.element === 'poison' ? '0 (Ven∞)' : st.damage.toFixed(0)}</b></span>
+            <span>Área: <b>${Math.round(st.range)}</b></span>
+            <span>Cad.: <b>${st.fireRate.toFixed(2)}/s</b></span>
+            <span>Estilo: <b>${def.role}</b></span>
+          `;
+          document.getElementById('inspXpBar').style.width = '0%';
+          document.getElementById('inspXpText').textContent = 'Nova';
+          prio.disabled = true;
+
+          btnBuild.style.display = 'inline-block';
+          btnBuild.disabled = state.gold < def.cost;
+          btnBuild.textContent = `CONSTRUIR (${def.cost}g)`;
+          btnAsc.style.display = 'none';
+          btnSell.disabled = true;
+          btnSell.textContent = 'VENDER';
+        }
+        positionInspector();
+      }
+
+      function saveGame() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify({
+            gold: state.gold, lives: state.lives, wave: state.wave,
+            intactStreak: state.intactStreak, totalKills: state.totalKills,
+            speed: state.speed, sound: AudioSys.enabled,
+            towers: state.towers.map((t) => ({
+              col: t.col, row: t.row, type: t.type,
+              level: t.level, xp: t.xp, hits: t.hits, kills: t.kills,
+              asc1: Boolean(t.asc1), asc2: Boolean(t.asc2),
+              totalInvested: t.totalInvested, priority: t.priority
+            }))
+          }));
+        } catch (_) {}
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          if (!d || typeof d.gold !== 'number') return;
+          state.gold = d.gold;
+          state.lives = typeof d.lives === 'number' ? d.lives : INITIAL_LIVES;
+          state.wave = typeof d.wave === 'number' ? d.wave : 0;
+          state.intactStreak = typeof d.intactStreak === 'number' ? d.intactStreak : 0;
+          state.totalKills = typeof d.totalKills === 'number' ? d.totalKills : 0;
+          state.speed = [1, 2, 3].includes(d.speed) ? d.speed : 1;
+          AudioSys.enabled = d.sound !== false;
+          state.towers = [];
+          if (Array.isArray(d.towers)) {
+            for (const it of d.towers) {
+              const def = TOWER_DEFS[it.type];
+              if (!def || !isBuildable(it.col, it.row)) continue;
+              const p = hexToPixel(it.col, it.row);
+              state.towers.push({
+                col: it.col, row: it.row, x: p.x, y: p.y,
+                type: def.id, def,
+                level: Math.max(1, Number(it.level) || 1),
+                xp: Math.max(0, Number(it.xp) || 0),
+                hits: Number(it.hits) || 0,
+                kills: Number(it.kills) || 0,
+                asc1: Boolean(it.asc1),
+                asc2: Boolean(it.asc2),
+                totalInvested: Number(it.totalInvested) || def.cost,
+                priority: it.priority || 'first',
+                cooldown: 0, angle: 0, recoil: 0
+              });
+            }
+          }
+        } catch (_) {}
+      }
+
+      function resetGame() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+        state.gold = INITIAL_GOLD;
+        state.lives = INITIAL_LIVES;
+        state.intactStreak = 0;
+        state.wave = 0;
+        state.totalKills = 0;
+        state.speed = 1;
+        state.paused = false;
+        state.gameOver = false;
+        state.waveActive = false;
+        state.stackedWaves = 0;
+        state.waveLostLife = false;
+        state.spawnQueue = [];
+        state.selectedTowerType = null;
+        state.selectedTile = null;
+        state.towers = [];
+        state.enemies = [];
+        state.projectiles = [];
+        state.particles = [];
+        state.floatingTexts = [];
+        state.fireZones = [];
+        state.lightningArcs = [];
+        document.getElementById('gameOverModal').style.display = 'none';
+        renderTowerBar();
+        updateHUD();
+        updateInspector();
+        saveGame();
+      }
+
+      function openGameOver() {
+        const score = (state.wave * 1000) + (state.totalKills * 10);
+        document.getElementById('goWave').textContent = String(state.wave);
+        document.getElementById('goKills').textContent = String(state.totalKills);
+        document.getElementById('goScore').textContent = String(score);
+        document.getElementById('submitStatus').textContent = '';
+        document.getElementById('btnSubmitScore').disabled = false;
+        document.getElementById('gameOverModal').style.display = 'flex';
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      async function openRanking() {
+        const modal = document.getElementById('rankingModal');
+        const body = document.getElementById('rankingBody');
+        modal.style.display = 'flex';
+        body.innerHTML = '<div class="text-center text-slate-400 py-6">Carregando ranking...</div>';
+
+        if (typeof window.carregarTop10Aegis !== 'function') {
+          body.innerHTML = '<div class="text-center text-amber-300 py-6">Configure seu firebaseConfig no final do arquivo para ativar o ranking online.</div>';
+          return;
+        }
+        const list = await window.carregarTop10Aegis();
+        if (!list || list.length === 0) {
+          body.innerHTML = '<div class="text-center text-slate-300 py-6">Nenhuma pontuação registrada ainda (ou Firebase ainda não configurado).</div>';
+          return;
+        }
+        body.innerHTML = list.map((r, i) => `
+          <div class="flex items-center justify-between px-3 py-2 border-b border-slate-800 last:border-b-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-6 text-center font-extrabold ${i === 0 ? 'text-amber-300' : 'text-slate-400'}">#${i + 1}</span>
+              <span class="font-bold text-slate-100 truncate">${escapeHtml(r.nome || 'Anônimo')}</span>
+            </div>
+            <div class="flex items-center gap-2.5 text-[11px] tabular-nums shrink-0">
+              <span class="text-sky-300">Onda ${r.onda || 0}</span>
+              <span class="text-emerald-300">${r.abates || 0} ab.</span>
+              <span class="font-extrabold text-amber-300">${r.score || 0}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = layout.width / Math.max(1, rect.width);
+        const scaleY = layout.height / Math.max(1, rect.height);
+        const px = (e.clientX - rect.left) * scaleX;
+        const py = (e.clientY - rect.top) * scaleY;
+        const hex = pixelToHex(px, py);
+        if (!hex) { state.selectedTile = null; updateInspector(); return; }
+        state.selectedTile = hex;
+        updateInspector();
+      });
+
+      document.getElementById('btnPlayPause').addEventListener('click', () => {
+        if (state.gameOver) return;
+        AudioSys.playUi(!state.waveActive ? 'wave' : 'click');
+        if (!state.waveActive) startNextWave();
+        else state.paused = !state.paused;
+        updateHUD();
+      });
+
+      document.getElementById('btnNextWaveCenter').addEventListener('click', () => {
+        if (state.gameOver) return;
+        AudioSys.playUi('wave');
+        startNextWave();
+      });
+
+      document.getElementById('btnSpeed').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        state.speed = state.speed === 1 ? 2 : (state.speed === 2 ? 3 : 1);
+        syncSpeedButton();
+        saveGame();
+      });
+
+      document.getElementById('btnSound').addEventListener('click', () => {
+        AudioSys.enabled = !AudioSys.enabled;
+        updateHUD();
+        saveGame();
+      });
+
+      document.getElementById('btnBuild').addEventListener('click', buildTower);
+      document.getElementById('btnAscend').addEventListener('click', ascendTower);
+      document.getElementById('btnSell').addEventListener('click', sellTower);
+      document.getElementById('btnCloseInspector').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        state.selectedTile = null;
+        updateInspector();
+      });
+
+      document.getElementById('inspPriority').addEventListener('change', (e) => {
+        if (!state.selectedTile) return;
+        const t = getTowerAt(state.selectedTile.col, state.selectedTile.row);
+        if (t) { t.priority = e.target.value; saveGame(); }
+      });
+
+      document.getElementById('btnRanking').addEventListener('click', () => { AudioSys.playUi('click'); openRanking(); });
+      document.getElementById('btnCloseRanking').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        document.getElementById('rankingModal').style.display = 'none';
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        document.getElementById('resetModal').style.display = 'flex';
+      });
+      document.getElementById('btnCancelReset').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        document.getElementById('resetModal').style.display = 'none';
+      });
+      document.getElementById('btnConfirmReset').addEventListener('click', () => {
+        document.getElementById('resetModal').style.display = 'none';
+        resetGame();
+        showToast('Nova partida iniciada com 150g!');
+      });
+
+      document.getElementById('btnSubmitScore').addEventListener('click', async () => {
+        const nick = document.getElementById('playerNick').value.trim() || 'Guardião';
+        const status = document.getElementById('submitStatus');
+        const btn = document.getElementById('btnSubmitScore');
+        if (typeof window.salvarPontuacaoAegis !== 'function') {
+          status.textContent = 'Configure seu firebaseConfig no final do arquivo para enviar.';
+          return;
+        }
+        btn.disabled = true;
+        status.textContent = 'Enviando pontuação...';
+        const ok = await window.salvarPontuacaoAegis(nick, state.wave, state.totalKills);
+        status.textContent = ok ? 'Pontuação enviada ao ranking!' : 'Firebase não configurado ou sem conexão.';
+        if (!ok) btn.disabled = false;
+      });
+
+      document.getElementById('btnGoRanking').addEventListener('click', openRanking);
+      document.getElementById('btnPlayAgain').addEventListener('click', resetGame);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => { try { resizeCanvas(); } catch (_) {} });
+        ro.observe(document.getElementById('topHud'));
+        ro.observe(document.getElementById('towerBarWrapper'));
+      }
+      window.addEventListener('resize', () => { try { resizeCanvas(); } catch (_) {} });
+
+      renderTowerBar();
+      resizeCanvas();
+      loadGame();
+      updateHUD();
+      updateInspector();
+
+      let last = performance.now();
+      let frameCount = 0;
+      function loop(now) {
+        try {
+          const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+          last = now;
+          frameCount++;
+          update(dt);
+          if (frameCount % 6 === 0) syncGoldHUD();
+          render(now / 1000);
+        } catch (err) {
+          const b = document.getElementById('errorBanner');
+          if (b) { b.style.display = 'block'; b.textContent = 'Erro no loop: ' + (err.message || err); }
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+
+  <script type="module">
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, query, orderByChild, limitToLast, get }
+      from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "SUA_API_KEY",
+      authDomain: "invasores-estelares.firebaseapp.com",
+      databaseURL: "https://invasores-estelares-default-rtdb.firebaseio.com",
+      projectId: "invasores-estelares",
+      storageBucket: "invasores-estelares.appspot.com",
+      messagingSenderId: "SEU_ID",
+      appId: "SEU_APP_ID"
+    };
+
+    const hasDatabaseUrl = Boolean(firebaseConfig.databaseURL && !firebaseConfig.databaseURL.includes("SEU_PROJETO"));
+
+    function getFirebaseDb() {
+      if (!hasDatabaseUrl) return null;
+      const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+      return getDatabase(app);
+    }
+
+    window.salvarPontuacaoAegis = async function (nome, onda, abates = 0) {
+      const db = getFirebaseDb();
+      if (!db) return false;
+      try {
+        const rankingRef = ref(db, "ranking_aegis");
+        const nick = String(nome || "Anônimo").trim().slice(0, 18) || "Anônimo";
+        const waveNum = Number(onda) || 0;
+        const killsNum = Number(abates) || 0;
+        await push(rankingRef, {
+          nome: nick,
+          onda: waveNum,
+          abates: killsNum,
+          score: (waveNum * 1000) + (killsNum * 10),
+          data: new Date().toISOString()
+        });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+
+    window.carregarTop10Aegis = async function () {
+      const db = getFirebaseDb();
+      if (!db) return [];
+      try {
+        const rankingRef = ref(db, "ranking_aegis");
+        const q = query(rankingRef, orderByChild("score"), limitToLast(10));
+        const snap = await get(q);
+        const arr = [];
+        snap.forEach((child) => arr.push(child.val()));
+        return arr.reverse();
+      } catch (_) {
+        return [];
+      }
+    };
+  </script>
+</body>
+</html>
