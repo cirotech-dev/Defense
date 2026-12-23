@@ -329,7 +329,7 @@
 
       <div class="flex items-center gap-2 pt-1">
         <button id="btnGoRanking" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 font-bold text-xs cursor-pointer">
-          Ver Top 10
+          Ver Top 25
         </button>
         <button id="btnPlayAgain" type="button" class="flex-1 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs cursor-pointer">
           Jogar Novamente
@@ -401,7 +401,7 @@
           name: 'Sentinela',
           role: 'Tiro Normal',
           cost: 50,
-          damage: 24,
+          damage: 18,
           rangeHex: 8.2,
           fireRate: 1.15,
           color: '#60a5fa',
@@ -416,9 +416,9 @@
           name: 'Repetidora',
           role: 'Tiro Rápido',
           cost: 65,
-          damage: 10,
+          damage: 16,
           rangeHex: 7.4,
-          fireRate: 3.45,
+          fireRate: 3.5,
           color: '#facc15',
           accent: '#fef08a',
           style: 'fast',
@@ -430,10 +430,10 @@
           id: 'ballista',
           name: 'Balista Pesada',
           role: 'Tiro Forte',
-          cost: 90,
+          cost: 80,
           damage: 120,
           rangeHex: 10.5,
-          fireRate: 0.33,
+          fireRate: 0.35,
           color: '#fb7185',
           accent: '#ffe4e6',
           style: 'heavy',
@@ -461,9 +461,9 @@
           name: 'Piromante',
           role: 'Fogo (AoE Finito)',
           cost: 90,
-          damage: 1.25,
-          rangeHex: 7.5,
-          fireRate: 10,
+          damage: 0.5,
+          rangeHex: 6.0,
+          fireRate: 7,
           color: '#fb923c',
           accent: '#ffedd5',
           style: 'elemental',
@@ -473,12 +473,12 @@
         },
         voltaic: {
           id: 'voltaic',
-          name: 'Bobina Voltaica',
+          name: 'Tempestuosa',
           role: 'Trovão em Cadeia',
           cost: 95,
           damage: 42,
-          rangeHex: 8.4,
-          fireRate: 0.85,
+          rangeHex: 9.0,
+          fireRate: 0.75,
           color: '#c084fc',
           accent: '#f3e8ff',
           style: 'elemental',
@@ -548,7 +548,7 @@
                     : (elementOpt === 'lightning' ? 'voltaic'
                       : (elementOpt === 'poison' ? 'alchemist' : 'sentinel'))))));
 
-          const minGap = type === 'repeater' ? 0.055 : (type === 'ballista' ? 0.06 : 0.075);
+          const minGap = type === 'pyro' ? 0.34 : (type === 'repeater' ? 0.055 : (type === 'ballista' ? 0.06 : 0.075));
           const prev = this.lastShotByType[type] || 0;
           if (now - prev < minGap) return;
           this.lastShotByType[type] = now;
@@ -597,28 +597,52 @@
               tone('sine', 190, 48, 0.22, 0.19);
               tone('triangle', 135, 38, 0.20, 0.11, 0.02);
             } else if (type === 'pyro') {
-              // Chama crepitante bem audível (sawtooth + ruído filtrado de fogo)
-              tone('sawtooth', 320, 82, 0.19, 0.18);
-              tone('triangle', 180, 58, 0.21, 0.14, 0.02);
-              const bufLen = Math.max(1, Math.floor(c.sampleRate * 0.18));
+              // Brisa quente e contínua: ruído suave sem grave de trem nem repetição seca
+              const dur = 0.56;
+              const bufLen = Math.max(1, Math.floor(c.sampleRate * dur));
               const buf = c.createBuffer(1, bufLen, c.sampleRate);
               const data = buf.getChannelData(0);
-              for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+              let pink = 0;
+              for (let i = 0; i < bufLen; i++) {
+                const white = Math.random() * 2 - 1;
+                pink = (pink * 0.94) + (white * 0.06);
+                const t = i / bufLen;
+                const env = Math.pow(Math.sin(t * Math.PI), 1.45);
+                const flutter = 0.86 + 0.14 * Math.sin(t * Math.PI * 5);
+                data[i] = pink * 1.45 * env * flutter;
+              }
               const noise = c.createBufferSource();
               noise.buffer = buf;
-              const filter = c.createBiquadFilter();
-              filter.type = 'bandpass';
-              filter.frequency.setValueAtTime(950, now);
-              filter.Q.setValueAtTime(1.1, now);
+
+              const hp = c.createBiquadFilter();
+              hp.type = 'highpass';
+              hp.frequency.setValueAtTime(360, now);
+              hp.Q.setValueAtTime(0.5, now);
+
+              const band = c.createBiquadFilter();
+              band.type = 'bandpass';
+              band.frequency.setValueAtTime(980, now);
+              band.frequency.exponentialRampToValueAtTime(760, now + dur);
+              band.Q.setValueAtTime(0.45, now);
+
+              const low = c.createBiquadFilter();
+              low.type = 'lowpass';
+              low.frequency.setValueAtTime(2100, now);
+              low.frequency.exponentialRampToValueAtTime(1250, now + dur);
+
               const ng = c.createGain();
-              ng.gain.setValueAtTime(0.001, now);
-              ng.gain.linearRampToValueAtTime(0.22, now + 0.015);
-              ng.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-              noise.connect(filter);
-              filter.connect(ng);
+              ng.gain.setValueAtTime(0.0005, now);
+              ng.gain.linearRampToValueAtTime(0.095, now + 0.16);
+              ng.gain.setValueAtTime(0.088, now + 0.34);
+              ng.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+
+              noise.connect(hp);
+              hp.connect(band);
+              band.connect(low);
+              low.connect(ng);
               ng.connect(c.destination);
               noise.start(now);
-              noise.stop(now + 0.19);
+              noise.stop(now + dur + 0.03);
             } else if (type === 'voltaic') {
               // Um pouco mais agudo e mais rápido
               tone('sawtooth', 1650, 420, 0.055, 0.12);
@@ -1086,7 +1110,8 @@
         const asc2 = Boolean(towerState && towerState.asc2);
         const weakSpot = towerState && towerState.weakSpot ? towerState.weakSpot : null;
 
-        const mult1 = (!asc1 || weakSpot === statKey) ? 1 : 3;
+        const asc1Factor = statKey === 'area' ? 2.5 : 3;
+        const mult1 = (!asc1 || weakSpot === statKey) ? 1 : asc1Factor;
         const mult2 = asc2 ? FINAL_ASCENSION_MULT : 1; // ×9 inclusive nos Pontos Fracos
 
         return {
@@ -1110,9 +1135,17 @@
         };
 
         const levelMult = Math.pow(1.10, level - 1);
-        const dmgLevelMult = def.id === 'ballista' ? Math.pow(1.15, level - 1) : levelMult;
-        const areaLevelMult = def.id === 'pyro' ? Math.pow(1.03, level - 1) : levelMult;
-        const rateLevelMult = def.id === 'ballista' ? Math.pow(1.05, level - 1) : levelMult;
+        const dmgLevelMult = def.id === 'ballista'
+          ? Math.pow(1.20, level - 1)
+          : (def.id === 'voltaic'
+            ? Math.pow(1.07, level - 1)
+            : (def.id === 'sentinel'
+              ? Math.pow(1.14, level - 1)
+              : (def.id === 'repeater'
+                ? Math.pow(1.16, level - 1)
+                : (def.id === 'pyro' ? Math.pow(1.07, level - 1) : levelMult))));
+        const areaLevelMult = def.id === 'pyro' ? Math.pow(1.01, level - 1) : levelMult;
+        const rateLevelMult = Math.pow(1.05, level - 1);
         const dmgAsc = getAscensionMultipliers(ascState, 'damage').total;
         const areaAsc = getAscensionMultipliers(ascState, 'area').total;
         const rateAsc = getAscensionMultipliers(ascState, 'fireRate').total;
@@ -1123,15 +1156,15 @@
         const damage = baseDmg * dmgLevelMult * dmgAsc;
         const range = (Number(def.rangeHex) || 6) * layout.hexR * areaLevelMult * areaAsc;
         const fireRate = (Number(def.fireRate) || 1) * rateLevelMult * rateAsc;
-        const baseFreezeDuration = 3.0 + (level - 1) * 0.1;
+        const baseFreezeDuration = 4.0 + (level - 1) * 0.2;
 
         return {
           damage: Number.isFinite(damage) ? damage : baseDmg,
           range: Number.isFinite(range) ? range : (def.rangeHex * layout.hexR),
           fireRate: Number.isFinite(fireRate) ? fireRate : def.fireRate,
-          burnDps: 24 * levelMult * dmgAsc,
-          poisonDps: 15 * levelMult * dmgAsc,
-          slowFactor: Math.min(0.88, 0.55 + (level - 1) * 0.03),
+          burnDps: 24 * (def.id === 'pyro' ? Math.pow(1.08, level - 1) : levelMult) * dmgAsc,
+          poisonDps: 12.5 * Math.pow(1.075, level - 1) * dmgAsc,
+          slowFactor: Math.min(ascState.asc2 ? 0.999 : 0.98, (0.15 + (level - 1) * 0.025) * (hasAsc ? 1.9 : 1)),
           freezeDuration: baseFreezeDuration * freezeMult,
           freezeAoEMult: hasAsc ? 2 : 1,
           chainCount: 2 + Math.floor((level - 1) * 0.6),
@@ -1399,8 +1432,8 @@
           healPulse: 0,
           regen: (arch.regen || 0) * (1 + w * 0.1),
           split: !!arch.split && startProgress === 0,
-          freezeTimer: 0, slowFactor: 0,
-          stunTimer: 0,
+          freezeTimer: 0, slowFactor: 0, freezeSource: null,
+          stunTimer: 0, stunSource: null,
           burnTimer: 0, burnDps: 0, burnSource: null,
           poisonDps: 0, poisonSource: null,
           hitFlash: 0
@@ -1415,7 +1448,7 @@
         if (tower && dmg > 0) {
           tower.hits += 1;
           const baseHitXp = Math.min(4, 0.35 + dmg * 0.03);
-          const xpGain = (tower.type === 'pyro' || tower.type === 'alchemist') ? (baseHitXp / 7) * 0.5 : baseHitXp;
+          const xpGain = tower.type === 'pyro' ? (baseHitXp / 7) * 0.25 : (tower.type === 'alchemist' ? (baseHitXp / 7) * 0.5 : baseHitXp);
           grantXP(tower, xpGain);
         }
         if (e.hp <= 0) {
@@ -1434,10 +1467,29 @@
         syncGoldHUD();
 
         spawnFloat(e.x, e.y - 11, `+${e.reward}g`, '#fde047');
+        const xpMult = (e.arch && typeof e.arch.xpMult === 'number') ? e.arch.xpMult : 1;
+        const totalKillXp = Math.round(100 * xpMult);
+        const shares = [];
+        const addShare = (src) => {
+          if (!src || src.hp === 0) return;
+          if (!state.towers.includes(src)) return;
+          shares.push(src);
+        };
+
         if (tower) {
           tower.kills += 1;
-          const xpMult = (e.arch && typeof e.arch.xpMult === 'number') ? e.arch.xpMult : 1;
-          grantXP(tower, Math.round(100 * xpMult));
+          addShare(tower);
+        }
+        if (e.poisonDps > 0) addShare(e.poisonSource);
+        if (e.freezeTimer > 0) addShare(e.freezeSource);
+        if (e.burnTimer > 0) addShare(e.burnSource);
+        if (e.stunTimer > 0) addShare(e.stunSource);
+
+        if (shares.length > 0) {
+          const share = totalKillXp / shares.length;
+          for (const rec of shares) {
+            grantXP(rec, share);
+          }
         }
         if (e.split) {
           spawnEnemy('swarm', Math.max(0, e.progress - 0.012));
@@ -1496,10 +1548,17 @@
           const e = state.enemies[i];
           if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
           if (e.hitFlash > 0) e.hitFlash -= simDt;
-          if (e.freezeTimer > 0) e.freezeTimer -= simDt;
-          if (e.stunTimer > 0) e.stunTimer = Math.max(0, e.stunTimer - simDt);
+          if (e.freezeTimer > 0) {
+            e.freezeTimer -= simDt;
+            if (e.freezeTimer <= 0) { e.freezeTimer = 0; e.freezeSource = null; }
+          }
+          if (e.stunTimer > 0) {
+            e.stunTimer = Math.max(0, e.stunTimer - simDt);
+            if (e.stunTimer <= 0) e.stunTimer = 0;
+          }
           if (e.burnTimer > 0) {
             e.burnTimer -= simDt;
+            if (e.burnTimer <= 0) { e.burnTimer = 0; e.burnSource = null; }
             damageEnemy(e, e.burnDps * simDt, e.burnSource, false, false);
             if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
           }
@@ -1532,11 +1591,14 @@
 
           if (e.progress >= 1) {
             state.enemies.splice(i, 1);
-            state.lives = Math.max(0, state.lives - 1);
+            const lifeLoss = e.isBoss ? 5 : 1;
+            state.lives = Math.max(0, state.lives - lifeLoss);
             state.intactStreak = 0;
             state.waveLostLife = true;
             AudioSys.playDamage(state.lives);
-            showToast('Inimigo atingiu o Núcleo! Bônus zerado.');
+            showToast(e.isBoss
+              ? 'BOSS atingiu o Núcleo! -5 vidas e bônus zerado!'
+              : 'Inimigo atingiu o Núcleo! Bônus zerado.');
             if (state.lives <= 0) {
               state.gameOver = true;
               AudioSys.playGameOver();
@@ -1684,7 +1746,8 @@
           for (const e of state.enemies) {
             if (e.hp > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= iceRadius) {
               e.freezeTimer = s.freezeDuration;
-              e.slowFactor = Math.min(0.975, s.slowFactor * 1.25);
+              e.slowFactor = s.slowFactor;
+              e.freezeSource = t;
             }
           }
         } else if (elem === 'fire') {
@@ -1696,11 +1759,17 @@
         } else if (elem === 'lightning') {
           damageEnemy(target, s.damage * 1.25, t, false);
           target.stunTimer = Math.max(target.stunTimer || 0, 0.1);
+          target.stunSource = t;
           const visited = new Set([target.id]);
           let prev = target;
           const pts = [{ x: t.x, y: t.y }, { x: target.x, y: target.y }];
-          for (let c = 0; c < s.chainCount; c++) {
-            const chance = Math.max(0.25, 0.85 - c * 0.16);
+          const ascJumps = (t.asc1 ? 10 : 0) + (t.asc2 ? 10 : 0);
+          const maxChains = s.chainCount + ascJumps;
+          const ascBonus = (t.asc1 ? 0.10 : 0) + (t.asc2 ? 0.10 : 0);
+          const dropPerJump = Math.max(0, 0.15 - (t.level - 1) * 0.005);
+          const chainFloor = (t.asc1 || t.asc2) ? 0.30 : 0.20;
+          for (let c = 0; c < maxChains; c++) {
+            const chance = Math.max(chainFloor, Math.min(1.0, 0.85 - c * dropPerJump + ascBonus));
             if (Math.random() > chance) break;
             let near = null, best = layout.hexR * 6.8;
             for (const e of state.enemies) {
@@ -1713,6 +1782,7 @@
             pts.push({ x: near.x, y: near.y });
             damageEnemy(near, s.damage * Math.pow(0.80, c + 1), t, false);
             near.stunTimer = Math.max(near.stunTimer || 0, 0.1);
+            near.stunSource = t;
             prev = near;
           }
           state.lightningArcs.push({ points: pts, life: 0.22 });
@@ -2285,8 +2355,12 @@
           return;
         }
         const list = await window.carregarTop25Aegis();
+        if (window.__firebaseLastError) {
+          body.innerHTML = `<div class="text-center text-rose-300 py-6 px-3 text-[11px] font-mono break-words">Erro Firebase ao carregar:<br><b>${escapeHtml(window.__firebaseLastError)}</b></div>`;
+          return;
+        }
         if (!list || list.length === 0) {
-          body.innerHTML = '<div class="text-center text-slate-300 py-6">Nenhuma pontuação registrada ainda (ou Firebase ainda não configurado).</div>';
+          body.innerHTML = '<div class="text-center text-slate-300 py-6">Nenhuma pontuação registrada ainda.</div>';
           return;
         }
         body.innerHTML = list.map((r, i) => `
@@ -2378,6 +2452,16 @@
         showToast('Nova partida iniciada com 150g!');
       });
 
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.key === '0') {
+          e.preventDefault();
+          AudioSys.playUi('click');
+          document.getElementById('resetModal').style.display = 'flex';
+        }
+      });
+
       document.getElementById('btnSubmitScore').addEventListener('click', async () => {
         const nick = document.getElementById('playerNick').value.trim() || 'Guardião';
         const status = document.getElementById('submitStatus');
@@ -2389,7 +2473,9 @@
         btn.disabled = true;
         status.textContent = 'Enviando pontuação...';
         const ok = await window.salvarPontuacaoAegis(nick, state.wave, state.totalKills);
-        status.textContent = ok ? 'Pontuação enviada ao ranking!' : 'Firebase não configurado ou sem conexão.';
+        status.textContent = ok
+          ? 'Pontuação enviada ao ranking!'
+          : (window.__firebaseLastError ? `Erro: ${window.__firebaseLastError}` : 'Firebase não configurado ou sem conexão.');
         if (!ok) btn.disabled = false;
       });
 
@@ -2453,8 +2539,12 @@
     }
 
     window.salvarPontuacaoAegis = async function (nome, onda, abates = 0) {
+      window.__firebaseLastError = null;
       const db = getFirebaseDb();
-      if (!db) return false;
+      if (!db) {
+        window.__firebaseLastError = 'Database URL ausente ou inválida.';
+        return false;
+      }
       try {
         const rankingRef = ref(db, "ranking_aegis");
         const nick = String(nome || "Anônimo").trim().slice(0, 18) || "Anônimo";
@@ -2468,14 +2558,20 @@
           data: new Date().toISOString()
         });
         return true;
-      } catch (_) {
+      } catch (err) {
+        console.error('[Firebase][salvarPontuacaoAegis]', err);
+        window.__firebaseLastError = (err && (err.code || err.message)) ? `${err.code || ''} ${err.message || ''}`.trim() : String(err);
         return false;
       }
     };
 
     window.carregarTop25Aegis = async function () {
+      window.__firebaseLastError = null;
       const db = getFirebaseDb();
-      if (!db) return [];
+      if (!db) {
+        window.__firebaseLastError = 'Database URL ausente ou inválida.';
+        return [];
+      }
       try {
         const rankingRef = ref(db, "ranking_aegis");
         const q = query(rankingRef, orderByChild("score"), limitToLast(25));
@@ -2483,7 +2579,9 @@
         const arr = [];
         snap.forEach((child) => arr.push(child.val()));
         return arr.reverse();
-      } catch (_) {
+      } catch (err) {
+        console.error('[Firebase][carregarTop25Aegis]', err);
+        window.__firebaseLastError = (err && (err.code || err.message)) ? `${err.code || ''} ${err.message || ''}`.trim() : String(err);
         return [];
       }
     };
