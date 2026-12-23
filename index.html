@@ -410,9 +410,9 @@
           name: 'Sentinela',
           role: 'Tiro Normal',
           cost: 50,
-          damage: 18,
+          damage: 17,
           rangeHex: 8.2,
-          fireRate: 1.15,
+          fireRate: 1.5,
           color: '#60a5fa',
           accent: '#dbeafe',
           style: 'normal',
@@ -425,9 +425,9 @@
           name: 'Repetidora',
           role: 'Tiro Rápido',
           cost: 65,
-          damage: 16,
+          damage: 15,
           rangeHex: 7.4,
-          fireRate: 3.5,
+          fireRate: 4.5,
           color: '#facc15',
           accent: '#fef08a',
           style: 'fast',
@@ -440,9 +440,9 @@
           name: 'Balista Pesada',
           role: 'Tiro Forte',
           cost: 80,
-          damage: 120,
+          damage: 150,
           rangeHex: 10.5,
-          fireRate: 0.35,
+          fireRate: 0.34,
           color: '#fb7185',
           accent: '#ffe4e6',
           style: 'heavy',
@@ -1176,7 +1176,7 @@
           range: Number.isFinite(range) ? range : (def.rangeHex * layout.hexR),
           fireRate: Number.isFinite(fireRate) ? fireRate : def.fireRate,
           burnDps: 24 * (def.id === 'pyro' ? Math.pow(1.08, level - 1) : levelMult) * dmgAsc,
-          poisonDps: 12.5 * Math.pow(1.075, level - 1) * dmgAsc,
+          poisonDps: 12.5 * Math.pow(1.07, level - 1) * dmgAsc,
           slowFactor: Math.min(ascState.ascFinal ? 0.999 : 0.98, (0.15 + (level - 1) * 0.025) * (hasAsc ? 1.9 : 1)),
           freezeDuration: baseFreezeDuration * freezeMult,
           freezeAoEMult: hasAsc ? 2 : 1,
@@ -1469,7 +1469,7 @@
         if (tower && dmg > 0) {
           tower.hits += 1;
           const baseHitXp = Math.min(4, 0.35 + dmg * 0.03);
-          const xpGain = tower.type === 'pyro' ? (baseHitXp / 7) * 0.25 : (tower.type === 'alchemist' ? (baseHitXp / 7) * 0.5 : baseHitXp);
+          const xpGain = (tower.type === 'pyro' || tower.type === 'alchemist') ? (baseHitXp / 7) * 0.25 : baseHitXp;
           grantXP(tower, xpGain);
         }
         if (e.hp <= 0) {
@@ -1489,7 +1489,7 @@
 
         spawnFloat(e.x, e.y - 11, `+${e.reward}g`, '#fde047');
         const xpMult = (e.arch && typeof e.arch.xpMult === 'number') ? e.arch.xpMult : 1;
-        const totalKillXp = Math.round(100 * xpMult);
+        const totalKillXp = Math.round(125 * xpMult);
         const shares = [];
         const addShare = (src) => {
           if (!src || src.hp === 0) return;
@@ -1612,14 +1612,17 @@
 
           if (e.progress >= 1) {
             state.enemies.splice(i, 1);
-            const lifeLoss = e.isBoss ? 5 : 1;
+            const lifeLoss = e.isBoss ? 5 : ((e.arch && e.arch.id === 'titan') ? 2 : 1);
             state.lives = Math.max(0, state.lives - lifeLoss);
             state.intactStreak = 0;
             state.waveLostLife = true;
             AudioSys.playDamage(state.lives);
+            const isTitanLeak = !e.isBoss && e.arch && e.arch.id === 'titan';
             showToast(e.isBoss
               ? 'BOSS atingiu o Núcleo! -5 vidas e bônus zerado!'
-              : 'Inimigo atingiu o Núcleo! Bônus zerado.');
+              : (isTitanLeak
+                ? 'Titã Aegis atingiu o Núcleo! -2 vidas e bônus zerado!'
+                : 'Inimigo atingiu o Núcleo! Bônus zerado.'));
             if (state.lives <= 0) {
               state.gameOver = true;
               AudioSys.playGameOver();
