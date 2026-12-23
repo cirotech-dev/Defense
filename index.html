@@ -2280,11 +2280,11 @@
         modal.style.display = 'flex';
         body.innerHTML = '<div class="text-center text-slate-400 py-6">Carregando ranking...</div>';
 
-        if (typeof window.carregarTop10Aegis !== 'function') {
+        if (typeof window.carregarTop25Aegis !== 'function') {
           body.innerHTML = '<div class="text-center text-amber-300 py-6">Configure seu firebaseConfig no final do arquivo para ativar o ranking online.</div>';
           return;
         }
-        const list = await window.carregarTop10Aegis();
+        const list = await window.carregarTop25Aegis();
         if (!list || list.length === 0) {
           body.innerHTML = '<div class="text-center text-slate-300 py-6">Nenhuma pontuação registrada ainda (ou Firebase ainda não configurado).</div>';
           return;
@@ -2433,15 +2433,15 @@
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, push, query, orderByChild, limitToLast, get }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
+    
     const firebaseConfig = {
-      apiKey: "SUA_API_KEY",
+      apiKey: "AIzaSyC_dUayrBMXYytfIa2r1cyM357IAdrIV44",
       authDomain: "invasores-estelares.firebaseapp.com",
       databaseURL: "https://invasores-estelares-default-rtdb.firebaseio.com",
       projectId: "invasores-estelares",
-      storageBucket: "invasores-estelares.appspot.com",
-      messagingSenderId: "SEU_ID",
-      appId: "SEU_APP_ID"
+      storageBucket: "invasores-estelares.firebasestorage.app",
+      messagingSenderId: "900379797868",
+      appId: "1:900379797868:web:5b5848ac67faa4c3ceeb49"
     };
 
     const hasDatabaseUrl = Boolean(firebaseConfig.databaseURL && !firebaseConfig.databaseURL.includes("SEU_PROJETO"));
@@ -2473,12 +2473,12 @@
       }
     };
 
-    window.carregarTop10Aegis = async function () {
+    window.carregarTop25Aegis = async function () {
       const db = getFirebaseDb();
       if (!db) return [];
       try {
         const rankingRef = ref(db, "ranking_aegis");
-        const q = query(rankingRef, orderByChild("score"), limitToLast(10));
+        const q = query(rankingRef, orderByChild("score"), limitToLast(25));
         const snap = await get(q);
         const arr = [];
         snap.forEach((child) => arr.push(child.val()));
