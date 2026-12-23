@@ -277,16 +277,22 @@
   </div>
 
   <!-- Modal Ranking Online Top 25 -->
-  <div id="rankingModal" style="display: none; z-index: 50;" class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="rankingModal" style="display: none; z-index: 60;" class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-lg rounded-2xl solid-hud p-5 flex flex-col gap-3">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="text-lg">🏆</span>
           <h2 class="text-base font-extrabold text-amber-300">Ranking Online — Top 25</h2>
         </div>
-        <button id="btnCloseRanking" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">✕</button>
+        <div class="flex items-center gap-1.5">
+          <button id="btnRefreshRanking" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-900/80 hover:bg-sky-800 border border-sky-400/50 text-sky-100 font-bold text-[11px] cursor-pointer">Atualizar</button>
+          <button id="btnCloseRanking" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">✕</button>
+        </div>
       </div>
-      <p class="text-[11px] text-slate-300">Pontuação: <strong class="text-amber-200">(Onda × 1000) + (Abates × 10)</strong></p>
+      <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+        <span>Pontuação: <strong class="text-amber-200">(Onda × 1000) + (Abates × 10)</strong></span>
+        <span id="rankingDebugMeta" class="font-mono text-[10px] text-sky-200/80 truncate">snap: -</span>
+      </div>
       <div id="rankingBody" class="max-h-72 overflow-y-auto rounded-xl border border-slate-700/80 bg-[#0b192c] p-2 text-xs">
         <div class="text-center text-slate-400 py-6">Carregando ranking...</div>
       </div>
@@ -2347,14 +2353,22 @@
       async function openRanking() {
         const modal = document.getElementById('rankingModal');
         const body = document.getElementById('rankingBody');
+        const meta = document.getElementById('rankingDebugMeta');
+        modal.style.zIndex = '60';
         modal.style.display = 'flex';
         body.innerHTML = '<div class="text-center text-slate-400 py-6">Carregando ranking...</div>';
+        if (meta) meta.textContent = 'a carregar...';
 
         if (typeof window.carregarTop25Aegis !== 'function') {
+          if (meta) meta.textContent = 'sem firebase';
           body.innerHTML = '<div class="text-center text-amber-300 py-6">Configure seu firebaseConfig no final do arquivo para ativar o ranking online.</div>';
           return;
         }
         const list = await window.carregarTop25Aegis();
+        const dbg = window.__firebaseDebugMeta || {};
+        if (meta) {
+          meta.textContent = `snap:${dbg.size ?? '?'} | ${dbg.mode || 'idx'}`;
+        }
         if (window.__firebaseLastError) {
           body.innerHTML = `<div class="text-center text-rose-300 py-6 px-3 text-[11px] font-mono break-words">Erro Firebase ao carregar:<br><b>${escapeHtml(window.__firebaseLastError)}</b></div>`;
           return;
@@ -2433,6 +2447,10 @@
       });
 
       document.getElementById('btnRanking').addEventListener('click', () => { AudioSys.playUi('click'); openRanking(); });
+      document.getElementById('btnRefreshRanking').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        openRanking();
+      });
       document.getElementById('btnCloseRanking').addEventListener('click', () => {
         AudioSys.playUi('click');
         document.getElementById('rankingModal').style.display = 'none';
@@ -2550,13 +2568,17 @@
         const nick = String(nome || "Anônimo").trim().slice(0, 18) || "Anônimo";
         const waveNum = Number(onda) || 0;
         const killsNum = Number(abates) || 0;
-        await push(rankingRef, {
+        const payload = {
           nome: nick,
           onda: waveNum,
           abates: killsNum,
           score: (waveNum * 1000) + (killsNum * 10),
           data: new Date().toISOString()
-        });
+        };
+        await Promise.race([
+          push(rankingRef, payload),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_PUSH: Firebase não respondeu em 10s')), 10000))
+        ]);
         return true;
       } catch (err) {
         console.error('[Firebase][salvarPontuacaoAegis]', err);
@@ -2567,18 +2589,28 @@
 
     window.carregarTop25Aegis = async function () {
       window.__firebaseLastError = null;
+      window.__firebaseDebugMeta = { size: 0, mode: 'direto' };
       const db = getFirebaseDb();
       if (!db) {
         window.__firebaseLastError = 'Database URL ausente ou inválida.';
         return [];
       }
+      const rankingRef = ref(db, "ranking_aegis");
       try {
-        const rankingRef = ref(db, "ranking_aegis");
-        const q = query(rankingRef, orderByChild("score"), limitToLast(25));
-        const snap = await get(q);
+        const snapAll = await Promise.race([
+          get(rankingRef),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_GET: Firebase não respondeu em 10s')), 10000))
+        ]);
         const arr = [];
-        snap.forEach((child) => arr.push(child.val()));
-        return arr.reverse();
+        if (snapAll.exists()) {
+          snapAll.forEach((child) => {
+            const val = child.val();
+            if (val && typeof val === 'object') arr.push(val);
+          });
+        }
+        arr.sort((a, b) => (Number(b && b.score) || 0) - (Number(a && a.score) || 0));
+        window.__firebaseDebugMeta = { size: arr.length, mode: 'direto' };
+        return arr.slice(0, 25);
       } catch (err) {
         console.error('[Firebase][carregarTop25Aegis]', err);
         window.__firebaseLastError = (err && (err.code || err.message)) ? `${err.code || ''} ${err.message || ''}`.trim() : String(err);
