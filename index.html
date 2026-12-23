@@ -360,7 +360,10 @@
       const INITIAL_LIVES = 7;
       const STREAK_GOAL = 10;
 
+      const TIME_SCALE = 0.75; // Variável global oculta "tempo" (pace 0.75 = 75% do ritmo normal)
       const ASCENSION_1_COST = 1000;
+      const ASCENSION_2_COST = 10000;
+      const ASCENSION_2_MULT = 2.5;
       const FINAL_ASCENSION_COST = 100000;
       const FINAL_ASCENSION_MULT = 9;
       const FINAL_ASCENSION_LABEL = 'Ascensão Final';
@@ -1114,16 +1117,19 @@
       function getAscensionMultipliers(towerState, statKey) {
         const asc1 = Boolean(towerState && towerState.asc1);
         const asc2 = Boolean(towerState && towerState.asc2);
+        const ascFinal = Boolean(towerState && towerState.ascFinal);
         const weakSpot = towerState && towerState.weakSpot ? towerState.weakSpot : null;
 
         const asc1Factor = statKey === 'area' ? 2.5 : 3;
         const mult1 = (!asc1 || weakSpot === statKey) ? 1 : asc1Factor;
-        const mult2 = asc2 ? FINAL_ASCENSION_MULT : 1; // ×9 inclusive nos Pontos Fracos
+        const mult2 = asc2 ? ASCENSION_2_MULT : 1; // Ascensão 2: ×2,5 em tudo (ignora Ponto Fraco)
+        const multFinal = ascFinal ? FINAL_ASCENSION_MULT : 1; // Ascensão Final: ×9 em tudo
 
         return {
           mult1,
           mult2,
-          total: Number.isFinite(mult1 * mult2) ? mult1 * mult2 : 1
+          multFinal,
+          total: Number.isFinite(mult1 * mult2 * multFinal) ? mult1 * mult2 * multFinal : 1
         };
       }
 
@@ -1137,6 +1143,7 @@
         const ascState = {
           asc1: Boolean(tOrDef.asc1),
           asc2: Boolean(tOrDef.asc2),
+          ascFinal: Boolean(tOrDef.ascFinal),
           weakSpot
         };
 
@@ -1155,7 +1162,7 @@
         const dmgAsc = getAscensionMultipliers(ascState, 'damage').total;
         const areaAsc = getAscensionMultipliers(ascState, 'area').total;
         const rateAsc = getAscensionMultipliers(ascState, 'fireRate').total;
-        const hasAsc = ascState.asc1 || ascState.asc2;
+        const hasAsc = ascState.asc1 || ascState.asc2 || ascState.ascFinal;
         const freezeMult = hasAsc ? 2 : 1;
 
         const baseDmg = def.element === 'poison' ? 0 : (Number(def.damage) || 0);
@@ -1170,7 +1177,7 @@
           fireRate: Number.isFinite(fireRate) ? fireRate : def.fireRate,
           burnDps: 24 * (def.id === 'pyro' ? Math.pow(1.08, level - 1) : levelMult) * dmgAsc,
           poisonDps: 12.5 * Math.pow(1.075, level - 1) * dmgAsc,
-          slowFactor: Math.min(ascState.asc2 ? 0.999 : 0.98, (0.15 + (level - 1) * 0.025) * (hasAsc ? 1.9 : 1)),
+          slowFactor: Math.min(ascState.ascFinal ? 0.999 : 0.98, (0.15 + (level - 1) * 0.025) * (hasAsc ? 1.9 : 1)),
           freezeDuration: baseFreezeDuration * freezeMult,
           freezeAoEMult: hasAsc ? 2 : 1,
           chainCount: 2 + Math.floor((level - 1) * 0.6),
@@ -1225,7 +1232,7 @@
           col, row, x: p.x, y: p.y,
           type: def.id, def,
           level: 1, xp: 0, hits: 0, kills: 0,
-          asc1: false, asc2: false,
+          asc1: false, asc2: false, ascFinal: false,
           totalInvested: def.cost,
           priority: 'first',
           cooldown: 0, angle: 0, recoil: 0
@@ -1253,9 +1260,17 @@
           spawnFloat(t.x, t.y - 18, 'ASCENSÃO ×3!', '#fde047');
           showToast(`${t.def.name}: Ascensão aplicada (×3, exceto Ponto Fraco; Gelo 2× duração e AoE).`);
         } else if (!t.asc2) {
+          if (state.gold < ASCENSION_2_COST) { showToast('Ouro insuficiente para Ascensão 2!'); return; }
+          state.gold -= ASCENSION_2_COST;
+          t.asc2 = true;
+          t.totalInvested += ASCENSION_2_COST;
+          AudioSys.playLevelUp();
+          spawnFloat(t.x, t.y - 18, 'ASCENSÃO 2 ×2,5!', '#38bdf8');
+          showToast(`${t.def.name}: Ascensão 2 aplicada (×2,5 em tudo, ignorando Ponto Fraco)!`);
+        } else if (!t.ascFinal) {
           if (state.gold < FINAL_ASCENSION_COST) { showToast('Ouro insuficiente para Ascensão Final!'); return; }
           state.gold -= FINAL_ASCENSION_COST;
-          t.asc2 = true;
+          t.ascFinal = true;
           t.totalInvested += FINAL_ASCENSION_COST;
           AudioSys.playLevelUp();
           spawnFloat(t.x, t.y - 18, `${FINAL_ASCENSION_LABEL} ×9!`, '#facc15');
@@ -1522,7 +1537,7 @@
         }
 
         if (state.paused || state.gameOver) return;
-        const simDt = dt * state.speed;
+        const simDt = dt * state.speed * TIME_SCALE;
 
         if (state.waveActive && state.spawnQueue.length > 0) {
           state.spawnTimer -= simDt;
@@ -1769,11 +1784,11 @@
           const visited = new Set([target.id]);
           let prev = target;
           const pts = [{ x: t.x, y: t.y }, { x: target.x, y: target.y }];
-          const ascJumps = (t.asc1 ? 10 : 0) + (t.asc2 ? 10 : 0);
+          const ascJumps = (t.asc1 ? 10 : 0) + (t.asc2 ? 10 : 0) + (t.ascFinal ? 10 : 0);
           const maxChains = s.chainCount + ascJumps;
-          const ascBonus = (t.asc1 ? 0.10 : 0) + (t.asc2 ? 0.10 : 0);
+          const ascBonus = (t.asc1 ? 0.10 : 0) + (t.asc2 ? 0.10 : 0) + (t.ascFinal ? 0.10 : 0);
           const dropPerJump = Math.max(0, 0.15 - (t.level - 1) * 0.005);
-          const chainFloor = (t.asc1 || t.asc2) ? 0.30 : 0.20;
+          const chainFloor = (t.asc1 || t.asc2 || t.ascFinal) ? 0.30 : 0.20;
           for (let c = 0; c < maxChains; c++) {
             const chance = Math.max(chainFloor, Math.min(1.0, 0.85 - c * dropPerJump + ascBonus));
             if (Math.random() > chance) break;
@@ -1948,7 +1963,7 @@
           }
         }
 
-        for (const t of state.towers) drawTower(t.x, t.y, t.angle, t.recoil, t.def, t.level, t.asc1, t.asc2);
+        for (const t of state.towers) drawTower(t.x, t.y, t.angle, t.recoil, t.def, t.level, t.asc1, t.asc2, t.ascFinal);
 
         for (const e of state.enemies) {
           ctx.save();
@@ -2054,7 +2069,7 @@
         ctx.globalAlpha = 1;
       }
 
-      function drawTower(x, y, angle, recoil, def, level, asc1, asc2) {
+      function drawTower(x, y, angle, recoil, def, level, asc1, asc2, ascFinal) {
         const r = Math.max(12, layout.hexR * 1.95);
         ctx.save();
         ctx.translate(x, y);
@@ -2066,8 +2081,8 @@
         drawHex(0, 0, r * 1.02);
         ctx.fillStyle = '#0f172a';
         ctx.fill();
-        ctx.lineWidth = asc2 ? 3.2 : (asc1 ? 2.6 : 2);
-        ctx.strokeStyle = asc2 ? '#facc15' : (asc1 ? '#e2e8f0' : def.color);
+        ctx.lineWidth = ascFinal ? 3.4 : (asc2 ? 3.0 : (asc1 ? 2.5 : 2));
+        ctx.strokeStyle = ascFinal ? '#facc15' : (asc2 ? '#38bdf8' : (asc1 ? '#e2e8f0' : def.color));
         ctx.stroke();
 
         ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
@@ -2195,7 +2210,7 @@
         if (existing) {
           const st = getTowerStats(existing);
           const need = xpForNext(existing.level);
-          const ascTag = existing.asc2 ? ` • ${FINAL_ASCENSION_LABEL}` : (existing.asc1 ? ' • Ascensão' : '');
+          const ascTag = existing.ascFinal ? ` • ${FINAL_ASCENSION_LABEL}` : (existing.asc2 ? ' • Ascensão 2' : (existing.asc1 ? ' • Ascensão' : ''));
           document.getElementById('inspName').textContent = existing.def.name;
           document.getElementById('inspBadge').textContent = `Nv. ${existing.level}${ascTag}`;
           document.getElementById('inspRole').textContent = existing.def.role;
@@ -2216,6 +2231,10 @@
             btnAsc.textContent = `Ascensão (${ASCENSION_1_COST.toLocaleString('pt-BR')}g)`;
             btnAsc.disabled = state.gold < ASCENSION_1_COST;
           } else if (!existing.asc2) {
+            btnAsc.style.display = 'inline-block';
+            btnAsc.textContent = `Ascensão 2 (${ASCENSION_2_COST.toLocaleString('pt-BR')}g)`;
+            btnAsc.disabled = state.gold < ASCENSION_2_COST;
+          } else if (!existing.ascFinal) {
             btnAsc.style.display = 'inline-block';
             btnAsc.innerHTML = `${FINAL_ASCENSION_LABEL}<br>(${FINAL_ASCENSION_COST.toLocaleString('pt-BR')}g)`;
             btnAsc.disabled = state.gold < FINAL_ASCENSION_COST;
@@ -2260,7 +2279,7 @@
             towers: state.towers.map((t) => ({
               col: t.col, row: t.row, type: t.type,
               level: t.level, xp: t.xp, hits: t.hits, kills: t.kills,
-              asc1: Boolean(t.asc1), asc2: Boolean(t.asc2),
+              asc1: Boolean(t.asc1), asc2: Boolean(t.asc2), ascFinal: Boolean(t.ascFinal),
               totalInvested: t.totalInvested, priority: t.priority
             }))
           }));
@@ -2295,6 +2314,7 @@
                 kills: Number(it.kills) || 0,
                 asc1: Boolean(it.asc1),
                 asc2: Boolean(it.asc2),
+                ascFinal: Boolean(it.ascFinal),
                 totalInvested: Number(it.totalInvested) || def.cost,
                 priority: it.priority || 'first',
                 cooldown: 0, angle: 0, recoil: 0
