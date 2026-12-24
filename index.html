@@ -555,8 +555,8 @@
         { id: 'ember',    name: 'Fagulha Rubra',  hp: 76,  speed: 46.2, reward: 10, armor: 0.06, radius: 8.6,  color: '#fb923c', xpMult: 1.10 },
         { id: 'carapace', name: 'Couraça Férrea', hp: 160, speed: 26.6, reward: 14, armor: 0.44, radius: 11.5, color: '#cbd5e1', xpMult: 1.65 },
         { id: 'titan',    name: 'Titã Arcano',    hp: 240, speed: 24.5, reward: 18, armor: 0.25, radius: 18,   color: '#f472b6', regen: 4, xpMult: 2.20 },
-        { id: 'boss',     name: 'Soberano Aegis', hp: 920, speed: 21.0, reward: 100, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00 },
-        { id: 'boss_haste', name: 'Soberano Veloz', hp: 920, speed: 21.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, regen: 9, xpMult: 5.00 }
+        { id: 'boss',     name: 'Soberano Aegis', hp: 1000, speed: 20.0, reward: 100, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00 },
+        { id: 'boss_haste', name: 'Soberano Veloz', hp: 1000, speed: 20.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, regen: 9, xpMult: 5.00 }
       ];
 
       const AudioSys = {
@@ -1674,10 +1674,9 @@
         const arch = ENEMY_ARCHETYPES.find((e) => e.id === archId) || ENEMY_ARCHETYPES[0];
         const w = state.wave;
         const hpScale = Math.pow(1.20, Math.max(0, w - 1)) * (1 + (w - 1) * 0.10);
-        const bossHpMult = arch.isBoss ? 0.77 : 1;
         const spdScale = Math.min(1.55, 1 + (w - 1) * 0.024);
         const armorBoost = Math.min(0.45, (w - 1) * 0.015);
-        const maxHp = Math.round(arch.hp * hpScale * bossHpMult);
+        const maxHp = Math.round(arch.hp * hpScale);
         const pos = sampleSpline(startProgress);
 
         state.enemies.push({
