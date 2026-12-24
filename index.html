@@ -360,11 +360,16 @@
       const INITIAL_LIVES = 7;
       const STREAK_GOAL = 10;
 
-      const TIME_SCALE = 0.75; // Variável global oculta "tempo" (pace 0.75 = 75% do ritmo normal)
-      const ASCENSION_1_COST = 1000;
-      const ASCENSION_2_COST = 10000;
+      const TIME_SCALE = 1.0; // Ritmo base 1.0 para manter DPS/cadência alinhados
+      const ASCENSION_1_COST = 1200;
+      const ASCENSION_2_COST = 7500;
       const ASCENSION_2_MULT = 2.5;
-      const FINAL_ASCENSION_COST = 100000;
+      const ASCENSION_2_AREA_MULT = 2.0;
+      const ASCENSION_2_WEAK_MULT = 1.33;
+      const ASCENSION_3_COST = 50000;
+      const ASCENSION_3_MULT = 3;
+      const ASCENSION_3_WEAK_MULT = 1.5;
+      const FINAL_ASCENSION_COST = 250000;
       const FINAL_ASCENSION_MULT = 9;
       const FINAL_ASCENSION_LABEL = 'Ascensão Final';
 
@@ -411,7 +416,7 @@
           role: 'Tiro Normal',
           cost: 50,
           damage: 17,
-          rangeHex: 8.2,
+          rangeHex: 14.5,
           fireRate: 1.5,
           color: '#60a5fa',
           accent: '#dbeafe',
@@ -426,7 +431,7 @@
           role: 'Tiro Rápido',
           cost: 65,
           damage: 15,
-          rangeHex: 7.4,
+          rangeHex: 13.5,
           fireRate: 4.5,
           color: '#facc15',
           accent: '#fef08a',
@@ -441,8 +446,8 @@
           role: 'Tiro Forte',
           cost: 80,
           damage: 150,
-          rangeHex: 10.5,
-          fireRate: 0.34,
+          rangeHex: 16.0,
+          fireRate: 0.4,
           color: '#fb7185',
           accent: '#ffe4e6',
           style: 'heavy',
@@ -470,7 +475,7 @@
           name: 'Piromante',
           role: 'Fogo (AoE Finito)',
           cost: 90,
-          damage: 0.5,
+          damage: 0.275,
           rangeHex: 6.0,
           fireRate: 7,
           color: '#fb923c',
@@ -523,7 +528,7 @@
         { id: 'ember',    name: 'Fagulha Rubra',  hp: 76,  speed: 46.2, reward: 10, armor: 0.06, radius: 8.6,  color: '#fb923c', xpMult: 1.10 },
         { id: 'carapace', name: 'Couraça Férrea', hp: 160, speed: 26.6, reward: 14, armor: 0.44, radius: 11.5, color: '#cbd5e1', xpMult: 1.65 },
         { id: 'titan',    name: 'Titã Arcano',    hp: 240, speed: 24.5, reward: 18, armor: 0.25, radius: 18,   color: '#f472b6', regen: 4, xpMult: 2.20 },
-        { id: 'boss',     name: 'Soberano Aegis', hp: 920, speed: 21.0, reward: 90, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00 }
+        { id: 'boss',     name: 'Soberano Aegis', hp: 920, speed: 21.0, reward: 100, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00 }
       ];
 
       const AudioSys = {
@@ -557,7 +562,7 @@
                     : (elementOpt === 'lightning' ? 'voltaic'
                       : (elementOpt === 'poison' ? 'alchemist' : 'sentinel'))))));
 
-          const minGap = type === 'pyro' ? 0.34 : (type === 'repeater' ? 0.055 : (type === 'ballista' ? 0.06 : 0.075));
+          const minGap = type === 'pyro' ? 0.1 : (type === 'repeater' ? 0.055 : (type === 'ballista' ? 0.06 : 0.075));
           const prev = this.lastShotByType[type] || 0;
           if (now - prev < minGap) return;
           this.lastShotByType[type] = now;
@@ -598,16 +603,16 @@
               tone('sawtooth', 120, 38, 0.18, 0.11);
               tone('sine', 82, 32, 0.26, 0.18);
             } else if (type === 'repeater') {
-              // Estalo agudo, seco e bem baixo (volume reduzido)
-              tone('sine', 2100, 980, 0.04, 0.032);
-              tone('triangle', 1520, 680, 0.03, 0.015);
+              // Estalo seco, um pouco mais grave e com volume reduzido
+              tone('sine', 1350, 620, 0.042, 0.020);
+              tone('triangle', 980, 420, 0.032, 0.010);
             } else if (type === 'cryo') {
               // Bem mais grave: estalo glacial profundo
               tone('sine', 190, 48, 0.22, 0.19);
               tone('triangle', 135, 38, 0.20, 0.11, 0.02);
             } else if (type === 'pyro') {
               // Brisa quente e contínua: ruído suave sem grave de trem nem repetição seca
-              const dur = 0.56;
+              const dur = 0.28;
               const bufLen = Math.max(1, Math.floor(c.sampleRate * dur));
               const buf = c.createBuffer(1, bufLen, c.sampleRate);
               const data = buf.getChannelData(0);
@@ -1117,19 +1122,29 @@
       function getAscensionMultipliers(towerState, statKey) {
         const asc1 = Boolean(towerState && towerState.asc1);
         const asc2 = Boolean(towerState && towerState.asc2);
+        const asc3 = Boolean(towerState && towerState.asc3);
         const ascFinal = Boolean(towerState && towerState.ascFinal);
         const weakSpot = towerState && towerState.weakSpot ? towerState.weakSpot : null;
 
-        const asc1Factor = statKey === 'area' ? 2.5 : 3;
-        const mult1 = (!asc1 || weakSpot === statKey) ? 1 : asc1Factor;
-        const mult2 = asc2 ? ASCENSION_2_MULT : 1; // Ascensão 2: ×2,5 em tudo (ignora Ponto Fraco)
+        const towerType = towerState && towerState.type ? towerState.type : null;
+        const asc1Factor = statKey === 'area' ? 1.5 : 3;
+        const mult1 = !asc1
+          ? 1
+          : (weakSpot === statKey
+            ? ((towerType === 'ballista' && statKey === 'fireRate') ? 1.1 : 1)
+            : asc1Factor);
+        const asc2Factor = statKey === 'area' ? ASCENSION_2_AREA_MULT : ASCENSION_2_MULT;
+        const mult2 = asc2 ? (weakSpot === statKey ? ASCENSION_2_WEAK_MULT : asc2Factor) : 1; // Ascensão 2: ×2,5 (área ×2; mín. ×1,33 no Ponto Fraco)
+        const mult3 = asc3 ? (weakSpot === statKey ? ASCENSION_3_WEAK_MULT : ASCENSION_3_MULT) : 1; // Ascensão 3: ×3 (×1,5 no Ponto Fraco)
         const multFinal = ascFinal ? FINAL_ASCENSION_MULT : 1; // Ascensão Final: ×9 em tudo
 
+        const total = mult1 * mult2 * mult3 * multFinal;
         return {
           mult1,
           mult2,
+          mult3,
           multFinal,
-          total: Number.isFinite(mult1 * mult2 * multFinal) ? mult1 * mult2 * multFinal : 1
+          total: Number.isFinite(total) ? total : 1
         };
       }
 
@@ -1141,8 +1156,10 @@
           : null;
 
         const ascState = {
+          type: def.id,
           asc1: Boolean(tOrDef.asc1),
           asc2: Boolean(tOrDef.asc2),
+          asc3: Boolean(tOrDef.asc3),
           ascFinal: Boolean(tOrDef.ascFinal),
           weakSpot
         };
@@ -1157,12 +1174,14 @@
               : (def.id === 'repeater'
                 ? Math.pow(1.16, level - 1)
                 : (def.id === 'pyro' ? Math.pow(1.07, level - 1) : levelMult))));
-        const areaLevelMult = def.id === 'pyro' ? Math.pow(1.01, level - 1) : levelMult;
+        const areaLevelMult = def.id === 'pyro'
+          ? Math.pow(1.01, level - 1)
+          : (def.id === 'alchemist' ? Math.pow(1.05, level - 1) : levelMult);
         const rateLevelMult = Math.pow(1.05, level - 1);
         const dmgAsc = getAscensionMultipliers(ascState, 'damage').total;
         const areaAsc = getAscensionMultipliers(ascState, 'area').total;
         const rateAsc = getAscensionMultipliers(ascState, 'fireRate').total;
-        const hasAsc = ascState.asc1 || ascState.asc2 || ascState.ascFinal;
+        const hasAsc = ascState.asc1 || ascState.asc2 || ascState.asc3 || ascState.ascFinal;
         const freezeMult = hasAsc ? 2 : 1;
 
         const baseDmg = def.element === 'poison' ? 0 : (Number(def.damage) || 0);
@@ -1232,7 +1251,7 @@
           col, row, x: p.x, y: p.y,
           type: def.id, def,
           level: 1, xp: 0, hits: 0, kills: 0,
-          asc1: false, asc2: false, ascFinal: false,
+          asc1: false, asc2: false, asc3: false, ascFinal: false,
           totalInvested: def.cost,
           priority: 'first',
           cooldown: 0, angle: 0, recoil: 0
@@ -1258,7 +1277,9 @@
           t.totalInvested += ASCENSION_1_COST;
           AudioSys.playLevelUp();
           spawnFloat(t.x, t.y - 18, 'ASCENSÃO ×3!', '#fde047');
-          showToast(`${t.def.name}: Ascensão aplicada (×3, exceto Ponto Fraco; Gelo 2× duração e AoE).`);
+          showToast(t.type === 'ballista'
+            ? `${t.def.name}: Ascensão aplicada (×3; cadência ×1,1).`
+            : `${t.def.name}: Ascensão aplicada (×3, exceto Ponto Fraco; Gelo 2× duração e AoE).`);
         } else if (!t.asc2) {
           if (state.gold < ASCENSION_2_COST) { showToast('Ouro insuficiente para Ascensão 2!'); return; }
           state.gold -= ASCENSION_2_COST;
@@ -1266,7 +1287,15 @@
           t.totalInvested += ASCENSION_2_COST;
           AudioSys.playLevelUp();
           spawnFloat(t.x, t.y - 18, 'ASCENSÃO 2 ×2,5!', '#38bdf8');
-          showToast(`${t.def.name}: Ascensão 2 aplicada (×2,5 em tudo, ignorando Ponto Fraco)!`);
+          showToast(`${t.def.name}: Ascensão 2 aplicada (×2,5; mín. ×1,33 no Ponto Fraco)!`);
+        } else if (!t.asc3) {
+          if (state.gold < ASCENSION_3_COST) { showToast('Ouro insuficiente para Ascensão 3!'); return; }
+          state.gold -= ASCENSION_3_COST;
+          t.asc3 = true;
+          t.totalInvested += ASCENSION_3_COST;
+          AudioSys.playLevelUp();
+          spawnFloat(t.x, t.y - 18, 'ASCENSÃO 3 ×3!', '#a855f7');
+          showToast(`${t.def.name}: Ascensão 3 aplicada (×3; ×1,5 no Ponto Fraco)!`);
         } else if (!t.ascFinal) {
           if (state.gold < FINAL_ASCENSION_COST) { showToast('Ouro insuficiente para Ascensão Final!'); return; }
           state.gold -= FINAL_ASCENSION_COST;
@@ -1389,15 +1418,24 @@
         const pool = ENEMY_ARCHETYPES.filter((e) => !e.isBoss && e.id !== 'splitter' && e.id !== 'titan');
         const queue = [];
         let i = 0;
-        while (remainingBudget > 0 && queue.length < 108) {
+        const extraNormalMobs = (w % 10 === 0) ? 0 : 5;
+        const maxQueueLen = 108 + extraNormalMobs;
+        while ((remainingBudget > 0 || queue.length < extraNormalMobs) && queue.length < maxQueueLen) {
           let arch = pool[(i + w) % pool.length];
           if (w >= 2 && i % 4 === 0) arch = ENEMY_ARCHETYPES.find((e) => e.id === 'swarm');
           if (w >= 4 && i % 5 === 2) arch = ENEMY_ARCHETYPES.find((e) => e.id === 'armored');
           const d = arch.xpMult || 1.0;
-          if (remainingBudget - d < -0.25 && queue.length > 0) break;
+          if (remainingBudget <= 0 && queue.length >= extraNormalMobs) break;
+          if (remainingBudget - d < -0.25 && queue.length > 0 && remainingBudget <= 0) break;
           queue.push(arch.id);
           remainingBudget -= d;
           i++;
+        }
+        if (extraNormalMobs > 0) {
+          for (let k = 0; k < extraNormalMobs; k++) {
+            const arch = pool[(i + w + k) % pool.length];
+            queue.push(arch.id);
+          }
         }
 
         // Intercala Patriarcas e Titãs no meio da onda
@@ -1433,10 +1471,11 @@
       function spawnEnemy(archId, startProgress = 0) {
         const arch = ENEMY_ARCHETYPES.find((e) => e.id === archId) || ENEMY_ARCHETYPES[0];
         const w = state.wave;
-        const hpScale = Math.pow(1.22, Math.max(0, w - 1)) * (1 + (w - 1) * 0.14);
+        const hpScale = Math.pow(1.20, Math.max(0, w - 1)) * (1 + (w - 1) * 0.10);
+        const bossHpMult = arch.isBoss ? 0.77 : 1;
         const spdScale = Math.min(1.55, 1 + (w - 1) * 0.024);
         const armorBoost = Math.min(0.45, (w - 1) * 0.015);
-        const maxHp = Math.round(arch.hp * hpScale);
+        const maxHp = Math.round(arch.hp * hpScale * bossHpMult);
         const pos = sampleSpline(startProgress);
 
         state.enemies.push({
@@ -1445,7 +1484,7 @@
           progress: startProgress,
           hp: maxHp, maxHp,
           speed: arch.speed * spdScale,
-          reward: arch.reward + Math.floor(w * 0.5),
+          reward: arch.isBoss ? Math.round(arch.reward * w * 0.75) : Math.max(2, Math.round((arch.reward + (arch.id === 'titan' ? Math.floor(w * 2.0) + 35 : Math.floor(w * 0.6))) * 0.75)),
           armor: Math.min(0.75, arch.armor + armorBoost),
           radius: arch.radius, color: arch.color,
           isBoss: !!arch.isBoss,
@@ -1649,7 +1688,7 @@
               for (const e of state.enemies) {
                 if (e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) <= st.range) {
                   damageEnemy(e, st.damage, t, false, false);
-                  e.burnTimer = Math.max(e.burnTimer, 1.5);
+                  e.burnTimer = Math.max(e.burnTimer, 0.75);
                   e.burnDps = Math.max(e.burnDps, st.burnDps * 0.5);
                   e.burnSource = t;
                   hitAny = true;
@@ -1658,7 +1697,7 @@
               if (hitAny) {
                 t.cooldown = 1 / Math.max(0.1, st.fireRate);
                 AudioSys.playShot('pyro', 'fire');
-                state.fireZones.push({ x: t.x, y: t.y, radius: st.range * 0.9, dps: st.burnDps * 0.4, life: 0.35, tower: t });
+                state.fireZones.push({ x: t.x, y: t.y, radius: st.range * 0.9, dps: st.burnDps * 0.4, life: 0.175, tower: t });
               }
             }
             continue;
@@ -1724,7 +1763,7 @@
           const firstWaveOfBundle = state.wave - wavesCleared + 1;
           let bonus = 0;
           for (let wIdx = firstWaveOfBundle; wIdx <= state.wave; wIdx++) {
-            bonus += 22 + wIdx * 6;
+            bonus += Math.round((50 + wIdx * 5) * 0.70);
           }
           state.waveActive = false;
           state.stackedWaves = 0;
@@ -1787,11 +1826,11 @@
           const visited = new Set([target.id]);
           let prev = target;
           const pts = [{ x: t.x, y: t.y }, { x: target.x, y: target.y }];
-          const ascJumps = (t.asc1 ? 10 : 0) + (t.asc2 ? 10 : 0) + (t.ascFinal ? 10 : 0);
+          const ascJumps = (t.asc1 ? 10 : 0) + (t.asc2 ? 10 : 0) + (t.asc3 ? 10 : 0) + (t.ascFinal ? 10 : 0);
           const maxChains = s.chainCount + ascJumps;
-          const ascBonus = (t.asc1 ? 0.10 : 0) + (t.asc2 ? 0.10 : 0) + (t.ascFinal ? 0.10 : 0);
+          const ascBonus = (t.asc1 ? 0.10 : 0) + (t.asc2 ? 0.10 : 0) + (t.asc3 ? 0.10 : 0) + (t.ascFinal ? 0.10 : 0);
           const dropPerJump = Math.max(0, 0.15 - (t.level - 1) * 0.005);
-          const chainFloor = (t.asc1 || t.asc2 || t.ascFinal) ? 0.30 : 0.20;
+          const chainFloor = (t.asc1 || t.asc2 || t.asc3 || t.ascFinal) ? 0.30 : 0.20;
           for (let c = 0; c < maxChains; c++) {
             const chance = Math.max(chainFloor, Math.min(1.0, 0.85 - c * dropPerJump + ascBonus));
             if (Math.random() > chance) break;
@@ -1966,7 +2005,7 @@
           }
         }
 
-        for (const t of state.towers) drawTower(t.x, t.y, t.angle, t.recoil, t.def, t.level, t.asc1, t.asc2, t.ascFinal);
+        for (const t of state.towers) drawTower(t.x, t.y, t.angle, t.recoil, t.def, t.level, t.asc1, t.asc2, t.asc3, t.ascFinal);
 
         for (const e of state.enemies) {
           ctx.save();
@@ -2072,7 +2111,7 @@
         ctx.globalAlpha = 1;
       }
 
-      function drawTower(x, y, angle, recoil, def, level, asc1, asc2, ascFinal) {
+      function drawTower(x, y, angle, recoil, def, level, asc1, asc2, asc3, ascFinal) {
         const r = Math.max(12, layout.hexR * 1.95);
         ctx.save();
         ctx.translate(x, y);
@@ -2084,8 +2123,8 @@
         drawHex(0, 0, r * 1.02);
         ctx.fillStyle = '#0f172a';
         ctx.fill();
-        ctx.lineWidth = ascFinal ? 3.4 : (asc2 ? 3.0 : (asc1 ? 2.5 : 2));
-        ctx.strokeStyle = ascFinal ? '#facc15' : (asc2 ? '#38bdf8' : (asc1 ? '#e2e8f0' : def.color));
+        ctx.lineWidth = ascFinal ? 3.6 : (asc3 ? 3.2 : (asc2 ? 3.0 : (asc1 ? 2.5 : 2)));
+        ctx.strokeStyle = ascFinal ? '#facc15' : (asc3 ? '#c084fc' : (asc2 ? '#38bdf8' : (asc1 ? '#e2e8f0' : def.color)));
         ctx.stroke();
 
         ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
@@ -2213,7 +2252,7 @@
         if (existing) {
           const st = getTowerStats(existing);
           const need = xpForNext(existing.level);
-          const ascTag = existing.ascFinal ? ` • ${FINAL_ASCENSION_LABEL}` : (existing.asc2 ? ' • Ascensão 2' : (existing.asc1 ? ' • Ascensão' : ''));
+          const ascTag = existing.ascFinal ? ` • ${FINAL_ASCENSION_LABEL}` : (existing.asc3 ? ' • Ascensão 3' : (existing.asc2 ? ' • Ascensão 2' : (existing.asc1 ? ' • Ascensão' : '')));
           document.getElementById('inspName').textContent = existing.def.name;
           document.getElementById('inspBadge').textContent = `Nv. ${existing.level}${ascTag}`;
           document.getElementById('inspRole').textContent = existing.def.role;
@@ -2237,6 +2276,10 @@
             btnAsc.style.display = 'inline-block';
             btnAsc.textContent = `Ascensão 2 (${ASCENSION_2_COST.toLocaleString('pt-BR')}g)`;
             btnAsc.disabled = state.gold < ASCENSION_2_COST;
+          } else if (!existing.asc3) {
+            btnAsc.style.display = 'inline-block';
+            btnAsc.textContent = `Ascensão 3 (${ASCENSION_3_COST.toLocaleString('pt-BR')}g)`;
+            btnAsc.disabled = state.gold < ASCENSION_3_COST;
           } else if (!existing.ascFinal) {
             btnAsc.style.display = 'inline-block';
             btnAsc.innerHTML = `${FINAL_ASCENSION_LABEL}<br>(${FINAL_ASCENSION_COST.toLocaleString('pt-BR')}g)`;
@@ -2282,7 +2325,7 @@
             towers: state.towers.map((t) => ({
               col: t.col, row: t.row, type: t.type,
               level: t.level, xp: t.xp, hits: t.hits, kills: t.kills,
-              asc1: Boolean(t.asc1), asc2: Boolean(t.asc2), ascFinal: Boolean(t.ascFinal),
+              asc1: Boolean(t.asc1), asc2: Boolean(t.asc2), asc3: Boolean(t.asc3), ascFinal: Boolean(t.ascFinal),
               totalInvested: t.totalInvested, priority: t.priority
             }))
           }));
@@ -2300,7 +2343,7 @@
           state.wave = typeof d.wave === 'number' ? d.wave : 0;
           state.intactStreak = typeof d.intactStreak === 'number' ? d.intactStreak : 0;
           state.totalKills = typeof d.totalKills === 'number' ? d.totalKills : 0;
-          state.speed = [1, 2, 3].includes(d.speed) ? d.speed : 1;
+          state.speed = [0.5, 1, 2, 3].includes(d.speed) ? d.speed : 1;
           AudioSys.enabled = d.sound !== false;
           state.towers = [];
           if (Array.isArray(d.towers)) {
@@ -2317,6 +2360,7 @@
                 kills: Number(it.kills) || 0,
                 asc1: Boolean(it.asc1),
                 asc2: Boolean(it.asc2),
+                asc3: Boolean(it.asc3),
                 ascFinal: Boolean(it.ascFinal),
                 totalInvested: Number(it.totalInvested) || def.cost,
                 priority: it.priority || 'first',
@@ -2443,7 +2487,7 @@
 
       document.getElementById('btnSpeed').addEventListener('click', () => {
         AudioSys.playUi('click');
-        state.speed = state.speed === 1 ? 2 : (state.speed === 2 ? 3 : 1);
+        state.speed = state.speed === 1 ? 2 : (state.speed === 2 ? 3 : (state.speed === 3 ? 0.5 : 1));
         syncSpeedButton();
         saveGame();
       });
@@ -2532,6 +2576,9 @@
 
       renderTowerBar();
       resizeCanvas();
+      if (location.protocol === 'file:' || !navigator.onLine) {
+        setTimeout(() => showToast('Modo teste offline ativo (ranking online desativado até subir)'), 600);
+      }
       loadGame();
       updateHUD();
       updateInspector();
