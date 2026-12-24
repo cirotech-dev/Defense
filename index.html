@@ -183,7 +183,7 @@
 
       <div class="flex items-center gap-1 min-w-0">
         <div id="waveBanner" class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-[10px] sm:text-xs whitespace-nowrap truncate pointer-events-none select-none shadow-sm">
-          Aguardando Onda 1
+          Próxima onda: 1
         </div>
         <button id="btnNextWaveCenter" type="button" class="round-btn bg-amber-400 hover:bg-amber-300 border-amber-200 text-slate-950 shadow-sm" title="Chamar próxima onda (acumula se estiver em curso)" aria-label="Chamar próxima onda">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
@@ -257,7 +257,7 @@
     </div>
   </aside>
 
-  <!-- Barra Inferior Fixa de Seleção das 7 Torres (sem seleção automática) -->
+  <!-- Barra Inferior Fixa de Seleção das 8 Torres (sem seleção automática) -->
   <nav id="towerBarWrapper" style="z-index: 30;" class="fixed bottom-2 left-1/2 -translate-x-1/2 max-w-[97vw] w-fit">
     <div id="towerBar" class="flex items-center gap-1.5 px-2 py-1.5 rounded-2xl solid-hud overflow-x-auto"></div>
   </nav>
@@ -373,6 +373,17 @@
       const FINAL_ASCENSION_MULT = 9;
       const FINAL_ASCENSION_LABEL = 'Ascensão Final';
 
+      const BREAKER_ASCENSION_1_COST = 2500;
+      const BREAKER_ASCENSION_2_COST = 15000;
+
+      function getAscensionCost(tower, stage) {
+        const isBreaker = tower && tower.type === 'breaker';
+        if (stage === 1) return isBreaker ? BREAKER_ASCENSION_1_COST : ASCENSION_1_COST;
+        if (stage === 2) return isBreaker ? BREAKER_ASCENSION_2_COST : ASCENSION_2_COST;
+        if (stage === 3) return ASCENSION_3_COST;
+        return FINAL_ASCENSION_COST;
+      }
+
       const WEAK_SPOT_BY_TYPE = Object.freeze({
         sentinel: null,
         repeater: 'damage',
@@ -380,7 +391,8 @@
         pyro: 'area',
         cryo: 'damage',
         alchemist: 'area',
-        voltaic: 'area'
+        voltaic: 'area',
+        breaker: 'fireRate'
       });
 
       const GRID_COLS = 32;
@@ -407,7 +419,7 @@
         { x: 0.98, y: 0.22 }
       ];
 
-      const TOWER_ORDER = ['sentinel', 'repeater', 'ballista', 'cryo', 'pyro', 'voltaic', 'alchemist'];
+      const TOWER_ORDER = ['sentinel', 'repeater', 'ballista', 'cryo', 'pyro', 'voltaic', 'alchemist', 'breaker'];
 
       const TOWER_DEFS = {
         sentinel: {
@@ -418,42 +430,42 @@
           damage: 17,
           rangeHex: 14.5,
           fireRate: 1.5,
-          color: '#60a5fa',
-          accent: '#dbeafe',
+          color: '#6b8299',
+          accent: '#cbd5e1',
           style: 'normal',
           element: null,
           desc: 'Equilibrada para controle geral.',
-          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.8"/><circle cx="12" cy="12" r="3.5" fill="#dbeafe"/><rect x="12" y="10.5" width="8" height="3" rx="1" fill="#60a5fa"/></svg>'
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#1e293b" stroke="#6b8299" stroke-width="1.8"/><circle cx="12" cy="12" r="3.5" fill="#cbd5e1"/><rect x="12" y="10.5" width="8" height="3" rx="1" fill="#6b8299"/></svg>'
         },
         repeater: {
           id: 'repeater',
           name: 'Repetidora',
           role: 'Tiro Rápido',
-          cost: 65,
-          damage: 15,
+          cost: 75,
+          damage: 20,
           rangeHex: 13.5,
           fireRate: 4.5,
-          color: '#facc15',
-          accent: '#fef08a',
+          color: '#d4c089',
+          accent: '#f0e6cc',
           style: 'fast',
           element: null,
           desc: 'Muito rápida; ideal contra enxames.',
-          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#3a3012" stroke="#facc15" stroke-width="1.8"/><rect x="11" y="8" width="9" height="2.4" rx="1" fill="#fef08a"/><rect x="11" y="13.6" width="9" height="2.4" rx="1" fill="#facc15"/><circle cx="10" cy="12" r="3" fill="#facc15"/></svg>'
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#3d3623" stroke="#d4c089" stroke-width="1.8"/><rect x="11" y="8" width="9" height="2.4" rx="1" fill="#f0e6cc"/><rect x="11" y="13.6" width="9" height="2.4" rx="1" fill="#d4c089"/><circle cx="10" cy="12" r="3" fill="#d4c089"/></svg>'
         },
         ballista: {
           id: 'ballista',
           name: 'Balista Pesada',
           role: 'Tiro Forte',
           cost: 80,
-          damage: 150,
+          damage: 160,
           rangeHex: 16.0,
           fireRate: 0.4,
-          color: '#fb7185',
-          accent: '#ffe4e6',
+          color: '#c46b84',
+          accent: '#ebd0d8',
           style: 'heavy',
           element: null,
           desc: 'Lenta e devastadora; ideal contra Bosses.',
-          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#421824" stroke="#fb7185" stroke-width="1.8"/><path d="M8 6c5 3 5 9 0 12" stroke="#ffe4e6" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="12" x2="21" y2="12" stroke="#fb7185" stroke-width="2.4" stroke-linecap="round"/></svg>'
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#3d222b" stroke="#c46b84" stroke-width="1.8"/><path d="M8 6c5 3 5 9 0 12" stroke="#ebd0d8" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="12" x2="21" y2="12" stroke="#c46b84" stroke-width="2.4" stroke-linecap="round"/></svg>'
         },
         cryo: {
           id: 'cryo',
@@ -461,7 +473,7 @@
           role: 'Gelo',
           cost: 75,
           damage: 8,
-          rangeHex: 8.0,
+          rangeHex: 7.5,
           fireRate: 1.05,
           color: '#38bdf8',
           accent: '#e0f2fe',
@@ -489,31 +501,46 @@
           id: 'voltaic',
           name: 'Tempestuosa',
           role: 'Trovão em Cadeia',
-          cost: 95,
-          damage: 42,
+          cost: 80,
+          damage: 75,
           rangeHex: 9.0,
-          fireRate: 0.75,
-          color: '#c084fc',
-          accent: '#f3e8ff',
+          fireRate: 0.6,
+          color: '#facc15',
+          accent: '#fef9c3',
           style: 'elemental',
           element: 'lightning',
           desc: 'Combo elétrico com reação em cadeia.',
-          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#321b4d" stroke="#c084fc" stroke-width="1.8"/><path d="M13 5l-5 8h4l-1 6 5-8h-4l1-6z" fill="#f3e8ff"/></svg>'
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#3d3006" stroke="#facc15" stroke-width="1.8"/><path d="M13 5l-5 8h4l-1 6 5-8h-4l1-6z" fill="#fef9c3"/></svg>'
         },
         alchemist: {
           id: 'alchemist',
           name: 'Alquimista',
           role: 'Veneno Infinito',
           cost: 85,
-          damage: 0,
+          damage: 1,
           rangeHex: 7.2,
           fireRate: 0.90,
           color: '#4ade80',
           accent: '#dcfce7',
           style: 'elemental',
           element: 'poison',
-          desc: 'Dano 0 no impacto; veneno contínuo infinito.',
+          desc: 'Dano 1 no impacto; veneno contínuo infinito.',
           svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#133d28" stroke="#4ade80" stroke-width="1.8"/><path d="M10 6h4v4l3.5 6.5A1.5 1.5 0 0116.2 19H7.8a1.5 1.5 0 01-1.3-2.5L10 10V6z" fill="#4ade80"/><circle cx="11" cy="14" r="1.2" fill="#dcfce7"/></svg>'
+        },
+        breaker: {
+          id: 'breaker',
+          name: 'Demolidora',
+          role: 'Foguete AoE • -25% Arm.',
+          cost: 1000,
+          damage: 500,
+          rangeHex: 16.0,
+          fireRate: 0.2,
+          color: '#ff4500',
+          accent: '#ffd4c2',
+          style: 'rocket',
+          element: 'shred',
+          desc: 'Dispara foguete explosivo em área que reduz 25% da armadura.',
+          svg: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><polygon points="12,2 20,7 20,17 12,22 4,17 4,7" fill="#4a1204" stroke="#ff4500" stroke-width="1.8"/><path d="M12 5c2.2 2.2 3 5.2 3 8.5H9c0-3.3.8-6.3 3-8.5z" fill="#ffd4c2"/><path d="M9 13.5l-2 3 2.5-.8M15 13.5l2 3-2.5-.8" stroke="#ff4500" stroke-width="1.6" stroke-linecap="round"/><path d="M10.5 14.5l1.5 3.5 1.5-3.5" fill="#ff5a1f"/></svg>'
         }
       };
 
@@ -528,7 +555,8 @@
         { id: 'ember',    name: 'Fagulha Rubra',  hp: 76,  speed: 46.2, reward: 10, armor: 0.06, radius: 8.6,  color: '#fb923c', xpMult: 1.10 },
         { id: 'carapace', name: 'Couraça Férrea', hp: 160, speed: 26.6, reward: 14, armor: 0.44, radius: 11.5, color: '#cbd5e1', xpMult: 1.65 },
         { id: 'titan',    name: 'Titã Arcano',    hp: 240, speed: 24.5, reward: 18, armor: 0.25, radius: 18,   color: '#f472b6', regen: 4, xpMult: 2.20 },
-        { id: 'boss',     name: 'Soberano Aegis', hp: 920, speed: 21.0, reward: 100, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00 }
+        { id: 'boss',     name: 'Soberano Aegis', hp: 920, speed: 21.0, reward: 100, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00 },
+        { id: 'boss_haste', name: 'Soberano Veloz', hp: 920, speed: 21.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, regen: 9, xpMult: 5.00 }
       ];
 
       const AudioSys = {
@@ -552,7 +580,7 @@
           if (!c) return;
           const now = c.currentTime;
 
-          const knownTypes = new Set(['ballista', 'repeater', 'cryo', 'pyro', 'voltaic', 'alchemist', 'sentinel']);
+          const knownTypes = new Set(['ballista', 'repeater', 'cryo', 'pyro', 'voltaic', 'alchemist', 'sentinel', 'breaker']);
           const type = knownTypes.has(towerOrStyle)
             ? towerOrStyle
             : (towerOrStyle === 'heavy' ? 'ballista'
@@ -658,9 +686,86 @@
               noise.start(now);
               noise.stop(now + dur + 0.03);
             } else if (type === 'voltaic') {
-              // Um pouco mais agudo e mais rápido
-              tone('sawtooth', 1650, 420, 0.055, 0.12);
-              tone('square', 2450, 820, 0.04, 0.075, 0.012);
+              // Estrondo grave de raio: estalo elétrico rápido + trovão de ruído marrom filtrado + sub-grave
+              const dur = 0.42;
+              const bufLen = Math.max(1, Math.floor(c.sampleRate * dur));
+              const buf = c.createBuffer(1, bufLen, c.sampleRate);
+              const data = buf.getChannelData(0);
+              let brown = 0;
+              for (let i = 0; i < bufLen; i++) {
+                const white = Math.random() * 2 - 1;
+                brown = (brown + 0.09 * white) / 1.09;
+                const t = i / bufLen;
+                // Estalo inicial curto (crack) + corpo rolante do trovão
+                const crack = (t < 0.08 ? Math.pow(1 - t / 0.08, 2.2) : 0) * white * 0.55;
+                const rumbleEnv = Math.sin(Math.min(1, t * 5.0) * Math.PI * 0.5) * Math.pow(1 - t, 1.55);
+                const flutter = 0.82 + 0.18 * Math.sin(t * Math.PI * 7.0);
+                data[i] = (brown * 3.1 * rumbleEnv * flutter) + crack;
+              }
+              const noise = c.createBufferSource();
+              noise.buffer = buf;
+
+              const lp = c.createBiquadFilter();
+              lp.type = 'lowpass';
+              lp.frequency.setValueAtTime(2100, now);
+              lp.frequency.exponentialRampToValueAtTime(320, now + dur);
+
+              const ng = c.createGain();
+              ng.gain.setValueAtTime(0.001, now);
+              ng.gain.linearRampToValueAtTime(0.28, now + 0.012);
+              ng.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+              noise.connect(lp);
+              lp.connect(ng);
+              ng.connect(c.destination);
+              noise.start(now);
+              noise.stop(now + dur + 0.03);
+
+              // Corpo do trovão um pouco mais agudo
+              tone('triangle', 180, 56, 0.32, 0.22);
+              tone('sine', 120, 46, 0.38, 0.18, 0.015);
+            } else if (type === 'breaker') {
+              // Lançamento de foguete: sopro de ruído filtrado parecido com a Piromante + empuxo inicial
+              const dur = 0.34;
+              const bufLen = Math.max(1, Math.floor(c.sampleRate * dur));
+              const buf = c.createBuffer(1, bufLen, c.sampleRate);
+              const data = buf.getChannelData(0);
+              let pink = 0;
+              for (let i = 0; i < bufLen; i++) {
+                const white = Math.random() * 2 - 1;
+                pink = (pink * 0.90) + (white * 0.10);
+                const t = i / bufLen;
+                const env = Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5) * Math.pow(1 - t, 0.9);
+                data[i] = pink * 2.0 * env;
+              }
+              const noise = c.createBufferSource();
+              noise.buffer = buf;
+
+              const hp = c.createBiquadFilter();
+              hp.type = 'highpass';
+              hp.frequency.setValueAtTime(280, now);
+
+              const band = c.createBiquadFilter();
+              band.type = 'bandpass';
+              band.frequency.setValueAtTime(750, now);
+              band.frequency.exponentialRampToValueAtTime(1650, now + 0.12);
+              band.frequency.exponentialRampToValueAtTime(600, now + dur);
+              band.Q.setValueAtTime(0.6, now);
+
+              const ng = c.createGain();
+              ng.gain.setValueAtTime(0.001, now);
+              ng.gain.linearRampToValueAtTime(0.18, now + 0.03);
+              ng.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+              noise.connect(hp);
+              hp.connect(band);
+              band.connect(ng);
+              ng.connect(c.destination);
+              noise.start(now);
+              noise.stop(now + dur + 0.03);
+
+              // Empuxo grave rápido da saída do tubo
+              tone('triangle', 180, 68, 0.14, 0.14);
             } else if (type === 'alchemist') {
               // Borbulha orgânica ascendente (veneno)
               tone('sine', 260, 560, 0.12, 0.10);
@@ -670,6 +775,77 @@
               tone('triangle', 235, 62, 0.13, 0.16);
               tone('sine', 150, 42, 0.16, 0.14);
             }
+          } catch (_) {}
+        },
+        playExplosion() {
+          const c = this.ensure();
+          if (!c) return;
+          const now = c.currentTime;
+          try {
+            // Sub-grave do impacto ("BUM!")
+            const sub = c.createOscillator();
+            const subG = c.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(120, now);
+            sub.frequency.exponentialRampToValueAtTime(24, now + 0.42);
+            subG.gain.setValueAtTime(0.001, now);
+            subG.gain.linearRampToValueAtTime(0.38, now + 0.012);
+            subG.gain.exponentialRampToValueAtTime(0.0008, now + 0.46);
+            sub.connect(subG);
+            subG.connect(c.destination);
+            sub.start(now);
+            sub.stop(now + 0.48);
+
+            // Corpo médio-grave com leve distorção harmônica
+            const punch = c.createOscillator();
+            const punchG = c.createGain();
+            punch.type = 'sawtooth';
+            punch.frequency.setValueAtTime(95, now);
+            punch.frequency.exponentialRampToValueAtTime(28, now + 0.25);
+            const pLp = c.createBiquadFilter();
+            pLp.type = 'lowpass';
+            pLp.frequency.setValueAtTime(420, now);
+            pLp.frequency.exponentialRampToValueAtTime(85, now + 0.24);
+            punchG.gain.setValueAtTime(0.001, now);
+            punchG.gain.linearRampToValueAtTime(0.20, now + 0.008);
+            punchG.gain.exponentialRampToValueAtTime(0.0008, now + 0.27);
+            punch.connect(pLp);
+            pLp.connect(punchG);
+            punchG.connect(c.destination);
+            punch.start(now);
+            punch.stop(now + 0.28);
+
+            // Estrondo / fumaça de explosão (ruído grave filtrado)
+            const dur = 0.55;
+            const bufLen = Math.max(1, Math.floor(c.sampleRate * dur));
+            const buf = c.createBuffer(1, bufLen, c.sampleRate);
+            const data = buf.getChannelData(0);
+            let brown = 0;
+            for (let i = 0; i < bufLen; i++) {
+              const white = Math.random() * 2 - 1;
+              brown = (brown + 0.06 * white) / 1.06;
+              const t = i / bufLen;
+              const env = Math.pow(1 - t, 1.8);
+              data[i] = (brown * 3.0 + white * 0.45 * Math.pow(1 - t, 3.2)) * env;
+            }
+            const noise = c.createBufferSource();
+            noise.buffer = buf;
+
+            const lp = c.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(1600, now);
+            lp.frequency.exponentialRampToValueAtTime(140, now + dur);
+
+            const ng = c.createGain();
+            ng.gain.setValueAtTime(0.001, now);
+            ng.gain.linearRampToValueAtTime(0.32, now + 0.01);
+            ng.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+            noise.connect(lp);
+            lp.connect(ng);
+            ng.connect(c.destination);
+            noise.start(now);
+            noise.stop(now + dur + 0.03);
           } catch (_) {}
         },
         playBuild() {
@@ -1116,7 +1292,7 @@
       // ESTATÍSTICAS, ASCENSÃO BLINDADA & XP
       // ============================================================
       function xpForNext(level) {
-        return Math.round(500 * Math.pow(1.5, level - 1));
+        return Math.round(1250 * Math.pow(1.33, level - 1));
       }
 
       function getAscensionMultipliers(towerState, statKey) {
@@ -1127,15 +1303,20 @@
         const weakSpot = towerState && towerState.weakSpot ? towerState.weakSpot : null;
 
         const towerType = towerState && towerState.type ? towerState.type : null;
-        const asc1Factor = statKey === 'area' ? 1.5 : 3;
+        const isVoltaicRate = towerType === 'voltaic' && statKey === 'fireRate';
+        const asc1Factor = statKey === 'area'
+          ? (towerType === 'cryo' ? 1.25 : 1.5)
+          : (((towerType === 'cryo' || towerType === 'voltaic') && statKey === 'fireRate') ? 1.5 : 3);
         const mult1 = !asc1
           ? 1
           : (weakSpot === statKey
-            ? ((towerType === 'ballista' && statKey === 'fireRate') ? 1.1 : 1)
+            ? ((((towerType === 'ballista' || towerType === 'breaker') && statKey === 'fireRate') || (towerType === 'repeater' && statKey === 'damage')) ? 1.1 : 1)
             : asc1Factor);
-        const asc2Factor = statKey === 'area' ? ASCENSION_2_AREA_MULT : ASCENSION_2_MULT;
-        const mult2 = asc2 ? (weakSpot === statKey ? ASCENSION_2_WEAK_MULT : asc2Factor) : 1; // Ascensão 2: ×2,5 (área ×2; mín. ×1,33 no Ponto Fraco)
-        const mult3 = asc3 ? (weakSpot === statKey ? ASCENSION_3_WEAK_MULT : ASCENSION_3_MULT) : 1; // Ascensão 3: ×3 (×1,5 no Ponto Fraco)
+        const asc2Factor = statKey === 'area'
+          ? (towerType === 'cryo' ? 1.5 : ASCENSION_2_AREA_MULT)
+          : (isVoltaicRate ? 1.5 : ASCENSION_2_MULT);
+        const mult2 = asc2 ? (weakSpot === statKey ? ASCENSION_2_WEAK_MULT : asc2Factor) : 1; // Ascensão 2: ×2,5 (área ×2; cryo área/voltaic cad. ×1,5; mín. ×1,33 no Ponto Fraco)
+        const mult3 = asc3 ? (weakSpot === statKey ? ASCENSION_3_WEAK_MULT : (isVoltaicRate ? 1.5 : ASCENSION_3_MULT)) : 1; // Ascensão 3: ×3 (×1,5 no Ponto Fraco / cad. voltaic)
         const multFinal = ascFinal ? FINAL_ASCENSION_MULT : 1; // Ascensão Final: ×9 em tudo
 
         const total = mult1 * mult2 * mult3 * multFinal;
@@ -1165,26 +1346,33 @@
         };
 
         const levelMult = Math.pow(1.10, level - 1);
-        const dmgLevelMult = def.id === 'ballista'
+        const dmgLevelMult = (def.id === 'ballista' || def.id === 'breaker')
           ? Math.pow(1.20, level - 1)
           : (def.id === 'voltaic'
-            ? Math.pow(1.07, level - 1)
+            ? Math.pow(1.075, level - 1)
             : (def.id === 'sentinel'
               ? Math.pow(1.14, level - 1)
               : (def.id === 'repeater'
-                ? Math.pow(1.16, level - 1)
+                ? Math.pow(1.15, level - 1)
                 : (def.id === 'pyro' ? Math.pow(1.07, level - 1) : levelMult))));
         const areaLevelMult = def.id === 'pyro'
           ? Math.pow(1.01, level - 1)
-          : (def.id === 'alchemist' ? Math.pow(1.05, level - 1) : levelMult);
-        const rateLevelMult = Math.pow(1.05, level - 1);
+          : ((def.id === 'alchemist' || def.id === 'cryo') ? Math.pow(1.05, level - 1) : levelMult);
+        const rateLevelMult = def.id === 'voltaic'
+          ? Math.pow(1.025, level - 1)
+          : Math.pow(1.05, level - 1);
         const dmgAsc = getAscensionMultipliers(ascState, 'damage').total;
         const areaAsc = getAscensionMultipliers(ascState, 'area').total;
         const rateAsc = getAscensionMultipliers(ascState, 'fireRate').total;
-        const hasAsc = ascState.asc1 || ascState.asc2 || ascState.asc3 || ascState.ascFinal;
-        const freezeMult = hasAsc ? 2 : 1;
+        const ascCount = (ascState.asc1 ? 1 : 0)
+          + (ascState.asc2 ? 1 : 0)
+          + (ascState.asc3 ? 1 : 0)
+          + (ascState.ascFinal ? 1 : 0);
+        const slowAscMult = Math.pow(1.5, ascCount);
+        const freezeDurationMult = Math.pow(1.5, ascCount);
+        const freezeAoEMult = Math.pow(1.25, ascCount);
 
-        const baseDmg = def.element === 'poison' ? 0 : (Number(def.damage) || 0);
+        const baseDmg = Number(def.damage) || 0;
         const damage = baseDmg * dmgLevelMult * dmgAsc;
         const range = (Number(def.rangeHex) || 6) * layout.hexR * areaLevelMult * areaAsc;
         const fireRate = (Number(def.fireRate) || 1) * rateLevelMult * rateAsc;
@@ -1194,11 +1382,13 @@
           damage: Number.isFinite(damage) ? damage : baseDmg,
           range: Number.isFinite(range) ? range : (def.rangeHex * layout.hexR),
           fireRate: Number.isFinite(fireRate) ? fireRate : def.fireRate,
-          burnDps: 24 * (def.id === 'pyro' ? Math.pow(1.08, level - 1) : levelMult) * dmgAsc,
+          burnDps: 25 * (def.id === 'pyro' ? Math.pow(1.08, level - 1) : levelMult) * dmgAsc,
+          burnDuration: 1.0 + ascCount * 1.0,
           poisonDps: 12.5 * Math.pow(1.07, level - 1) * dmgAsc,
-          slowFactor: Math.min(ascState.ascFinal ? 0.999 : 0.98, (0.15 + (level - 1) * 0.025) * (hasAsc ? 1.9 : 1)),
-          freezeDuration: baseFreezeDuration * freezeMult,
-          freezeAoEMult: hasAsc ? 2 : 1,
+          slowFactor: Math.min(ascState.ascFinal ? 0.999 : 0.98, (0.20 + (level - 1) * 0.025) * slowAscMult),
+          freezeDuration: baseFreezeDuration * freezeDurationMult,
+          freezeAoEMult,
+          blastRadius: layout.hexR * 2.5 * Math.pow(1.06, level - 1),
           chainCount: 2 + Math.floor((level - 1) * 0.6),
           weakSpot
         };
@@ -1271,20 +1461,22 @@
         if (!t) return;
 
         if (!t.asc1) {
-          if (state.gold < ASCENSION_1_COST) { showToast('Ouro insuficiente para Ascensão!'); return; }
-          state.gold -= ASCENSION_1_COST;
+          const cost1 = getAscensionCost(t, 1);
+          if (state.gold < cost1) { showToast('Ouro insuficiente para Ascensão!'); return; }
+          state.gold -= cost1;
           t.asc1 = true;
-          t.totalInvested += ASCENSION_1_COST;
+          t.totalInvested += cost1;
           AudioSys.playLevelUp();
           spawnFloat(t.x, t.y - 18, 'ASCENSÃO ×3!', '#fde047');
           showToast(t.type === 'ballista'
             ? `${t.def.name}: Ascensão aplicada (×3; cadência ×1,1).`
             : `${t.def.name}: Ascensão aplicada (×3, exceto Ponto Fraco; Gelo 2× duração e AoE).`);
         } else if (!t.asc2) {
-          if (state.gold < ASCENSION_2_COST) { showToast('Ouro insuficiente para Ascensão 2!'); return; }
-          state.gold -= ASCENSION_2_COST;
+          const cost2 = getAscensionCost(t, 2);
+          if (state.gold < cost2) { showToast('Ouro insuficiente para Ascensão 2!'); return; }
+          state.gold -= cost2;
           t.asc2 = true;
-          t.totalInvested += ASCENSION_2_COST;
+          t.totalInvested += cost2;
           AudioSys.playLevelUp();
           spawnFloat(t.x, t.y - 18, 'ASCENSÃO 2 ×2,5!', '#38bdf8');
           showToast(`${t.def.name}: Ascensão 2 aplicada (×2,5; mín. ×1,33 no Ponto Fraco)!`);
@@ -1353,6 +1545,16 @@
         state.paused = false;
 
         const w = state.wave;
+
+        // Onda 33: Boss surpresa (apenas o Boss, imune a elementos e com Haste)
+        if (w === 33) {
+          showToast(wasActive ? `🔥 Onda 33 acumulada! BOSS Surpresa!` : `⚠️ Onda 33: BOSS Surpresa!`);
+          if (wasActive) spawnEnemy('boss_haste', 0.015);
+          else state.spawnQueue = state.spawnQueue.concat(['boss_haste']);
+          state.spawnTimer = wasActive ? 0.06 : 0.2;
+          updateHUD();
+          return;
+        }
 
         // Onda 25: Especial - 25 Titãs + 1 Boss Secreto no final
         if (w === 25) {
@@ -1484,11 +1686,15 @@
           progress: startProgress,
           hp: maxHp, maxHp,
           speed: arch.speed * spdScale,
+          baseSpeed: arch.speed * spdScale,
+          elemImmune: !!arch.elemImmune,
+          hasHaste: !!arch.hasHaste,
+          hasteLevel: 0,
           reward: arch.isBoss ? Math.round(arch.reward * w * 0.75) : Math.max(2, Math.round((arch.reward + (arch.id === 'titan' ? Math.floor(w * 2.0) + 35 : Math.floor(w * 0.6))) * 0.75)),
           armor: Math.min(0.75, arch.armor + armorBoost),
           radius: arch.radius, color: arch.color,
           isBoss: !!arch.isBoss,
-          bossHealed: false,
+          bossHealsLeft: arch.isBoss ? Math.max(1, Math.floor(w / 10)) : 0,
           healPulse: 0,
           regen: (arch.regen || 0) * (1 + w * 0.1),
           split: !!arch.split && startProgress === 0,
@@ -1508,7 +1714,7 @@
         if (tower && dmg > 0) {
           tower.hits += 1;
           const baseHitXp = Math.min(4, 0.35 + dmg * 0.03);
-          const xpGain = (tower.type === 'pyro' || tower.type === 'alchemist') ? (baseHitXp / 7) * 0.25 : baseHitXp;
+          const xpGain = (tower.type === 'pyro' || tower.type === 'alchemist') ? (baseHitXp / 7.5) * 0.25 : baseHitXp;
           grantXP(tower, xpGain);
         }
         if (e.hp <= 0) {
@@ -1627,14 +1833,19 @@
             if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
           }
           if (e.healPulse > 0) e.healPulse = Math.max(0, e.healPulse - simDt);
-          if (e.isBoss && !e.bossHealed && e.hp > 0 && e.hp < e.maxHp * 0.33) {
-            e.bossHealed = true;
+          if (e.isBoss && e.bossHealsLeft > 0 && e.hp > 0 && e.hp < e.maxHp * 0.33) {
+            e.bossHealsLeft -= 1;
             const frac = (1 / 3) + Math.random() * (1 / 3);
             const healAmount = Math.round(e.maxHp * frac);
             e.hp = Math.min(e.maxHp, e.hp + healAmount);
+            // Limpa os 4 efeitos elementais (podem ser reaplicados após a cura)
+            e.freezeTimer = 0; e.slowFactor = 0; e.freezeSource = null;
+            e.stunTimer = 0; e.stunSource = null;
+            e.burnTimer = 0; e.burnDps = 0; e.burnSource = null;
+            e.poisonDps = 0; e.poisonSource = null;
             e.healPulse = 0.9;
             AudioSys.playHeal();
-            spawnFloat(e.x, e.y - e.radius - 14, `CURA +${healAmount}`, '#4ade80');
+            spawnFloat(e.x, e.y - e.radius - 14, 'CURA', '#4ade80');
             for (let k = 0; k < 18; k++) {
               const a = (Math.PI * 2 * k) / 18;
               const spd = 40 + Math.random() * 65;
@@ -1642,6 +1853,17 @@
                 x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
                 life: 0.55, maxLife: 0.55, color: '#4ade80', size: 3.2
               });
+            }
+          }
+          if (e.hasHaste && e.hp > 0) {
+            if (e.hasteLevel < 2 && e.hp < e.maxHp * 0.25) {
+              e.hasteLevel = 2;
+              e.speed = e.baseSpeed * 4;
+              spawnFloat(e.x, e.y - e.radius - 14, 'HASTE ×2!', '#ff3b30');
+            } else if (e.hasteLevel < 1 && e.hp < e.maxHp * 0.5) {
+              e.hasteLevel = 1;
+              e.speed = e.baseSpeed * 2;
+              spawnFloat(e.x, e.y - e.radius - 14, 'HASTE!', '#ef4444');
             }
           }
           if (e.regen > 0 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.regen * simDt);
@@ -1688,9 +1910,11 @@
               for (const e of state.enemies) {
                 if (e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) <= st.range) {
                   damageEnemy(e, st.damage, t, false, false);
-                  e.burnTimer = Math.max(e.burnTimer, 0.75);
-                  e.burnDps = Math.max(e.burnDps, st.burnDps * 0.5);
-                  e.burnSource = t;
+                  if (!e.elemImmune) {
+                    e.burnTimer = Math.max(e.burnTimer, st.burnDuration);
+                    e.burnDps = Math.max(e.burnDps, st.burnDps * 0.5);
+                    e.burnSource = t;
+                  }
                   hitAny = true;
                 }
               }
@@ -1804,25 +2028,31 @@
           damageEnemy(target, s.damage, t, false);
         } else if (elem === 'ice') {
           damageEnemy(target, s.damage * 0.85, t, false);
-          const iceRadius = layout.hexR * 6.5 * (s.freezeAoEMult || 1);
+          const iceRadius = layout.hexR * 2.5 * (s.freezeAoEMult || 1);
           state.fireZones.push({ x: target.x, y: target.y, radius: iceRadius * 0.85, dps: 0, life: 0.45, tower: t });
           for (const e of state.enemies) {
             if (e.hp > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= iceRadius) {
-              e.freezeTimer = s.freezeDuration;
-              e.slowFactor = s.slowFactor;
-              e.freezeSource = t;
+              if (!e.elemImmune) {
+                e.freezeTimer = s.freezeDuration;
+                e.slowFactor = s.slowFactor;
+                e.freezeSource = t;
+              }
             }
           }
         } else if (elem === 'fire') {
           damageEnemy(target, s.damage, t, false);
           state.fireZones.push({ x: target.x, y: target.y, radius: layout.hexR * 3.8, dps: s.burnDps, life: 2.7, tower: t });
-          target.burnTimer = Math.max(target.burnTimer, 2.2);
-          target.burnDps = Math.max(target.burnDps, s.burnDps * 0.7);
-          target.burnSource = t;
+          if (!target.elemImmune) {
+            target.burnTimer = Math.max(target.burnTimer, 2.2);
+            target.burnDps = Math.max(target.burnDps, s.burnDps * 0.7);
+            target.burnSource = t;
+          }
         } else if (elem === 'lightning') {
-          damageEnemy(target, s.damage * 1.25, t, false);
-          target.stunTimer = Math.max(target.stunTimer || 0, 0.1);
-          target.stunSource = t;
+          damageEnemy(target, s.damage * 1.0, t, false);
+          if (!target.elemImmune) {
+            target.stunTimer = Math.max(target.stunTimer || 0, 0.2);
+            target.stunSource = t;
+          }
           const visited = new Set([target.id]);
           let prev = target;
           const pts = [{ x: t.x, y: t.y }, { x: target.x, y: target.y }];
@@ -1843,17 +2073,49 @@
             if (!near) break;
             visited.add(near.id);
             pts.push({ x: near.x, y: near.y });
-            damageEnemy(near, s.damage * Math.pow(0.80, c + 1), t, false);
-            near.stunTimer = Math.max(near.stunTimer || 0, 0.1);
-            near.stunSource = t;
+            damageEnemy(near, s.damage * Math.pow(0.75, c + 1), t, false);
+            if (!near.elemImmune) {
+              near.stunTimer = Math.max(near.stunTimer || 0, 0.2);
+              near.stunSource = t;
+            }
             prev = near;
           }
           state.lightningArcs.push({ points: pts, life: 0.22 });
         } else if (elem === 'poison') {
           for (const e of state.enemies) {
             if (e.hp > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= layout.hexR * 2.2) {
-              e.poisonDps = Math.max(e.poisonDps, s.poisonDps);
-              e.poisonSource = t;
+              damageEnemy(e, s.damage, t, false);
+              if (!e.elemImmune) {
+                e.poisonDps = Math.max(e.poisonDps, s.poisonDps);
+                e.poisonSource = t;
+              }
+            }
+          }
+        } else if (elem === 'shred') {
+          AudioSys.playExplosion();
+          const blastRadius = s.blastRadius || (layout.hexR * 2.5);
+          state.fireZones.push({ x: target.x, y: target.y, radius: blastRadius, dps: 0, life: 0.30, tower: t });
+          for (let k = 0; k < 18; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const spd = 25 + Math.random() * (blastRadius * 2.2);
+            state.particles.push({
+              x: target.x, y: target.y,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              life: 0.32 + Math.random() * 0.22, maxLife: 0.54,
+              color: k % 3 === 0 ? '#fef08a' : (k % 2 === 0 ? '#fb923c' : '#ea580c'),
+              size: 2.5 + Math.random() * 2.8
+            });
+          }
+          for (const e of state.enemies) {
+            if (e.hp > 0 && Math.hypot(e.x - target.x, e.y - target.y) <= blastRadius) {
+              const prevArmor = e.armor || 0;
+              if (prevArmor > 0) {
+                e.armor = Math.max(0, prevArmor - 0.25);
+                if (e === target || (prevArmor - e.armor >= 0.01)) {
+                  spawnFloat(e.x, e.y - e.radius - 8, `-${Math.round((prevArmor - e.armor) * 100)}% ARM`, '#fdba74');
+                }
+              }
+              damageEnemy(e, s.damage, t, false);
             }
           }
         }
@@ -2041,6 +2303,28 @@
           ctx.strokeStyle = e.isBoss ? '#fde047' : (isTitan ? '#fdf2f8' : '#0f172a');
           ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.stroke();
 
+          if (e.hasHaste && e.hasteLevel >= 1) {
+            ctx.save();
+            const isMaxHaste = e.hasteLevel >= 2;
+            const auraR = e.radius + (isMaxHaste ? 14 : 9);
+            const gAura = ctx.createRadialGradient(e.x, e.y, e.radius * 0.85, e.x, e.y, auraR + 4);
+            if (isMaxHaste) {
+              gAura.addColorStop(0, 'rgba(220, 38, 38, 0.92)');
+              gAura.addColorStop(0.65, 'rgba(255, 30, 30, 0.78)');
+              gAura.addColorStop(1, 'rgba(255, 30, 30, 0)');
+            } else {
+              gAura.addColorStop(0, 'rgba(220, 38, 38, 0.78)');
+              gAura.addColorStop(0.65, 'rgba(239, 68, 68, 0.52)');
+              gAura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            }
+            ctx.fillStyle = gAura;
+            ctx.beginPath(); ctx.arc(e.x, e.y, auraR + 4, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = isMaxHaste ? '#ff3b30' : 'rgba(239, 68, 68, 0.92)';
+            ctx.lineWidth = isMaxHaste ? 4.5 : 3;
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + (isMaxHaste ? 8 : 5), 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+
           if (e.healPulse > 0) {
             const pRatio = 1 - (e.healPulse / 0.9);
             ctx.save();
@@ -2076,7 +2360,7 @@
 
         for (const arc of state.lightningArcs) {
           ctx.save();
-          ctx.strokeStyle = `rgba(216, 180, 254, ${Math.min(1, arc.life * 4.5)})`;
+          ctx.strokeStyle = `rgba(250, 204, 21, ${Math.min(1, arc.life * 4.5)})`;
           ctx.lineWidth = 2.4;
           ctx.beginPath();
           arc.points.forEach((pt, idx) => {
@@ -2089,9 +2373,30 @@
 
         for (const p of state.projectiles) {
           const style = p.tower.def.style;
-          const radius = style === 'heavy' ? 2.0 : (style === 'fast' ? 1.0 : 1.5);
-          ctx.fillStyle = p.tower.def.accent;
-          ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, Math.PI * 2); ctx.fill();
+          if (style === 'rocket') {
+            const ang = Math.atan2(p.target.y - p.y, p.target.x - p.x);
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(ang);
+            ctx.fillStyle = '#ff4500';
+            ctx.fillRect(-9, -2.5, 9, 5);
+            ctx.fillStyle = '#ffd4c2';
+            ctx.beginPath();
+            ctx.moveTo(0, -3);
+            ctx.lineTo(6, 0);
+            ctx.lineTo(0, 3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(-10, 0, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            const radius = style === 'heavy' ? 2.0 : (style === 'fast' ? 1.0 : 1.5);
+            ctx.fillStyle = p.tower.def.accent;
+            ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, Math.PI * 2); ctx.fill();
+          }
         }
 
         for (const pt of state.particles) {
@@ -2208,8 +2513,8 @@
 
         const banner = document.getElementById('waveBanner');
         if (state.gameOver) banner.textContent = 'Fim de Jogo';
-        else if (state.waveActive) banner.textContent = state.paused ? `Onda ${state.wave} (Pausada)` : `Onda ${state.wave} em curso`;
-        else banner.textContent = `Aguardando Onda ${state.wave + 1}`;
+        else if (state.waveActive) banner.textContent = state.paused ? `Onda ${state.wave} ⏸` : `Onda ${state.wave}`;
+        else banner.textContent = `Próxima onda: ${state.wave + 1}`;
 
         syncPlayButton();
         syncSpeedButton();
@@ -2257,7 +2562,7 @@
           document.getElementById('inspBadge').textContent = `Nv. ${existing.level}${ascTag}`;
           document.getElementById('inspRole').textContent = existing.def.role;
           document.getElementById('inspStats').innerHTML = `
-            <span>Dano: <b>${existing.def.element === 'poison' ? '0 (Ven∞)' : st.damage.toFixed(1)}</b></span>
+            <span>Dano: <b>${existing.def.element === 'poison' ? `${st.damage.toFixed(1)} (Ven∞)` : st.damage.toFixed(1)}</b></span>
             <span>Área: <b>${Math.round(st.range)}</b></span>
             <span>Cad.: <b>${st.fireRate.toFixed(2)}/s</b></span>
             <span>Hits/Kills: <b>${existing.hits}/${existing.kills}</b></span>
@@ -2269,13 +2574,15 @@
 
           btnBuild.style.display = 'none';
           if (!existing.asc1) {
+            const cost1 = getAscensionCost(existing, 1);
             btnAsc.style.display = 'inline-block';
-            btnAsc.textContent = `Ascensão (${ASCENSION_1_COST.toLocaleString('pt-BR')}g)`;
-            btnAsc.disabled = state.gold < ASCENSION_1_COST;
+            btnAsc.textContent = `Ascensão (${cost1.toLocaleString('pt-BR')}g)`;
+            btnAsc.disabled = state.gold < cost1;
           } else if (!existing.asc2) {
+            const cost2 = getAscensionCost(existing, 2);
             btnAsc.style.display = 'inline-block';
-            btnAsc.textContent = `Ascensão 2 (${ASCENSION_2_COST.toLocaleString('pt-BR')}g)`;
-            btnAsc.disabled = state.gold < ASCENSION_2_COST;
+            btnAsc.textContent = `Ascensão 2 (${cost2.toLocaleString('pt-BR')}g)`;
+            btnAsc.disabled = state.gold < cost2;
           } else if (!existing.asc3) {
             btnAsc.style.display = 'inline-block';
             btnAsc.textContent = `Ascensão 3 (${ASCENSION_3_COST.toLocaleString('pt-BR')}g)`;
@@ -2297,7 +2604,7 @@
           document.getElementById('inspBadge').textContent = `${def.cost}g`;
           document.getElementById('inspRole').textContent = def.desc;
           document.getElementById('inspStats').innerHTML = `
-            <span>Dano: <b>${def.element === 'poison' ? '0 (Ven∞)' : st.damage.toFixed(0)}</b></span>
+            <span>Dano: <b>${def.element === 'poison' ? `${st.damage.toFixed(0)} (Ven∞)` : st.damage.toFixed(0)}</b></span>
             <span>Área: <b>${Math.round(st.range)}</b></span>
             <span>Cad.: <b>${st.fireRate.toFixed(2)}/s</b></span>
             <span>Estilo: <b>${def.role}</b></span>
