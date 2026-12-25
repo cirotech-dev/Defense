@@ -545,18 +545,18 @@
       };
 
       const ENEMY_ARCHETYPES = [
-        { id: 'scout',    name: 'Batedor',        hp: 46,  speed: 40.6, reward: 6,  armor: 0.00, radius: 8.5,  color: '#38bdf8', xpMult: 0.85 },
-        { id: 'swarm',    name: 'Enxame Veloz',   hp: 30,  speed: 60.2, reward: 5,  armor: 0.00, radius: 6,    color: '#facc15', xpMult: 0.80 },
-        { id: 'brute',    name: 'Brutamontes',    hp: 112, speed: 29.4, reward: 10, armor: 0.14, radius: 11.0, color: '#fb7185', xpMult: 1.25 },
+        { id: 'scout',    name: 'Batedor',        hp: 46,  speed: 40.6, reward: 6,  armor: 0.00, radius: 8.5,  color: '#38bdf8', xpMult: 0.90 },
+        { id: 'swarm',    name: 'Enxame Veloz',   hp: 30,  speed: 60.2, reward: 5,  armor: 0.00, radius: 6,    color: '#facc15', xpMult: 0.75 },
+        { id: 'brute',    name: 'Brutamontes',    hp: 123, speed: 29.4, reward: 10, armor: 0.154, radius: 11.0, color: '#fb7185', xpMult: 1.33 },
         { id: 'armored',  name: 'Blindado',       hp: 105, speed: 31.5, reward: 11, armor: 0.36, radius: 10.2, color: '#94a3b8', xpMult: 1.40 },
         { id: 'regen',    name: 'Regenerador',    hp: 94,  speed: 35.0, reward: 11, armor: 0.08, radius: 9.8,  color: '#4ade80', regen: 5.5, xpMult: 1.30 },
-        { id: 'phantom',  name: 'Fantasma Ágil',  hp: 68,  speed: 51.8, reward: 10, armor: 0.05, radius: 8.8,  color: '#c084fc', xpMult: 1.15 },
-        { id: 'splitter', name: 'Patriarca',     hp: 88,  speed: 36.4, reward: 12, armor: 0.08, radius: 12,   color: '#2dd4bf', split: true, xpMult: 1.35 },
+        { id: 'phantom',  name: 'Fantasma Ágil',  hp: 68,  speed: 51.8, reward: 10, armor: 0.05, radius: 8.8,  color: 'rgba(192, 160, 214, 0.58)', xpMult: 1.25 },
+        { id: 'splitter', name: 'Patriarca',     hp: 88,  speed: 36.4, reward: 12, armor: 0.08, radius: 12,   color: '#2dd4bf', split: true, xpMult: 1.50 },
         { id: 'ember',    name: 'Fagulha Rubra',  hp: 76,  speed: 46.2, reward: 10, armor: 0.06, radius: 8.6,  color: '#fb923c', xpMult: 1.10 },
         { id: 'carapace', name: 'Couraça Férrea', hp: 160, speed: 26.6, reward: 14, armor: 0.44, radius: 11.5, color: '#cbd5e1', xpMult: 1.65 },
         { id: 'titan',    name: 'Titã Arcano',    hp: 240, speed: 24.5, reward: 18, armor: 0.25, radius: 18,   color: '#f472b6', regen: 4, xpMult: 2.20 },
         { id: 'boss',     name: 'Soberano Aegis', hp: 1000, speed: 20.0, reward: 100, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00 },
-        { id: 'boss_haste', name: 'Soberano Veloz', hp: 1000, speed: 20.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, regen: 9, xpMult: 5.00 }
+        { id: 'boss_haste', name: 'Soberano Veloz', hp: 1000, speed: 20.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, regen: 9, xpMult: 5.50 }
       ];
 
       const AudioSys = {
@@ -1639,6 +1639,11 @@
             queue.push(arch.id);
           }
         }
+        if (!isUnbalancedException) {
+          for (let s = 0; s < 4; s++) {
+            queue.push('swarm');
+          }
+        }
 
         // Intercala Patriarcas e Titãs no meio da onda
         if (specials.length > 0) {
@@ -1733,7 +1738,7 @@
 
         spawnFloat(e.x, e.y - 11, `+${e.reward}g`, '#fde047');
         const xpMult = (e.arch && typeof e.arch.xpMult === 'number') ? e.arch.xpMult : 1;
-        const totalKillXp = Math.round(125 * xpMult);
+        const totalKillXp = Math.round(150 * xpMult);
         const shares = [];
         const addShare = (src) => {
           if (!src || src.hp === 0) return;
@@ -2276,31 +2281,73 @@
           if (e.freezeTimer > 0) activeElemColors.push('#2563eb'); // azul opaco (gelo)
           if (e.stunTimer > 0) activeElemColors.push('#eab308');   // amarelo opaco (raio/paralisia)
 
-          if (activeElemColors.length === 1) {
-            ctx.fillStyle = activeElemColors[0];
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
-          } else if (activeElemColors.length > 1) {
-            const slice = (Math.PI * 2) / activeElemColors.length;
-            for (let s = 0; s < activeElemColors.length; s++) {
-              ctx.fillStyle = activeElemColors[s];
-              ctx.beginPath();
-              ctx.moveTo(e.x, e.y);
-              ctx.arc(e.x, e.y, e.radius, s * slice, (s + 1) * slice);
-              ctx.closePath();
-              ctx.fill();
-            }
-          } else if (e.hitFlash > 0) {
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
-          } else {
-            ctx.fillStyle = e.color;
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
-          }
+          const isPhantom = e.arch && e.arch.id === 'phantom';
+          const traceGhost = (gx, gy, gr) => {
+            const w = gr * 0.96;
+            const h = gr * 1.12;
+            const topY = gy - h * 0.92;
+            const botY = gy + h * 0.92;
+            const wave = Math.sin(timeSec * 8 + (e.progress * 30)) * (gr * 0.14);
+            ctx.beginPath();
+            ctx.arc(gx, gy - h * 0.12, w, Math.PI, 0, false);
+            ctx.lineTo(gx + w, botY - h * 0.15 + wave);
+            ctx.quadraticCurveTo(gx + w * 0.65, botY + h * 0.12, gx + w * 0.35, botY - h * 0.22 - wave);
+            ctx.quadraticCurveTo(gx, botY + h * 0.14, gx - w * 0.35, botY - h * 0.22 + wave);
+            ctx.quadraticCurveTo(gx - w * 0.65, botY + h * 0.12, gx - w, botY - h * 0.15 - wave);
+            ctx.closePath();
+          };
 
-          const isTitan = e.arch && e.arch.id === 'titan';
-          ctx.lineWidth = e.isBoss ? 2.8 : (isTitan ? 4.5 : 1.5);
-          ctx.strokeStyle = e.isBoss ? '#fde047' : (isTitan ? '#fdf2f8' : '#0f172a');
-          ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.stroke();
+          if (isPhantom) {
+            ctx.save();
+            ctx.globalAlpha = 0.72;
+            traceGhost(e.x, e.y, e.radius);
+            if (e.hitFlash > 0) {
+              ctx.fillStyle = '#ffffff';
+            } else if (activeElemColors.length > 0) {
+              ctx.fillStyle = activeElemColors[0];
+            } else {
+              ctx.fillStyle = 'rgba(192, 160, 214, 0.72)';
+            }
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = 'rgba(226, 208, 240, 0.75)';
+            ctx.stroke();
+
+            // Olhos fantasmagóricos
+            ctx.globalAlpha = 0.9;
+            ctx.fillStyle = '#1e1b2e';
+            ctx.beginPath();
+            ctx.ellipse(e.x - e.radius * 0.3, e.y - e.radius * 0.18, e.radius * 0.15, e.radius * 0.22, 0, 0, Math.PI * 2);
+            ctx.ellipse(e.x + e.radius * 0.3, e.y - e.radius * 0.18, e.radius * 0.15, e.radius * 0.22, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            if (activeElemColors.length === 1) {
+              ctx.fillStyle = activeElemColors[0];
+              ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+            } else if (activeElemColors.length > 1) {
+              const slice = (Math.PI * 2) / activeElemColors.length;
+              for (let s = 0; s < activeElemColors.length; s++) {
+                ctx.fillStyle = activeElemColors[s];
+                ctx.beginPath();
+                ctx.moveTo(e.x, e.y);
+                ctx.arc(e.x, e.y, e.radius, s * slice, (s + 1) * slice);
+                ctx.closePath();
+                ctx.fill();
+              }
+            } else if (e.hitFlash > 0) {
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+            } else {
+              ctx.fillStyle = e.color;
+              ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+            }
+
+            const isTitan = e.arch && e.arch.id === 'titan';
+            ctx.lineWidth = e.isBoss ? 2.8 : (isTitan ? 4.5 : 1.5);
+            ctx.strokeStyle = e.isBoss ? '#fde047' : (isTitan ? '#fdf2f8' : '#0f172a');
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.stroke();
+          }
 
           if (e.hasHaste && e.hasteLevel >= 1) {
             ctx.save();
