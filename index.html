@@ -215,45 +215,49 @@
   <div id="toast" style="top: 152px; z-index: 35;" class="fixed left-1/2 -translate-x-1/2 pointer-events-none opacity-0 transition-opacity duration-300 px-3 py-1 rounded-full bg-[#10233d] border border-amber-300/70 text-amber-200 text-[11px] font-semibold shadow-lg whitespace-nowrap max-w-[92vw] truncate"></div>
 
   <!-- Inspetor de Torres (oculto por padrão, ancorado logo acima da barra inferior) -->
-  <aside id="towerInspector" style="display: none; bottom: 84px; z-index: 30;" class="fixed left-1/2 -translate-x-1/2 w-[96vw] max-w-xl rounded-xl inspector-panel px-2.5 py-2 flex items-center justify-between gap-2">
-    <div class="min-w-0 flex-1">
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <span id="inspName" class="text-xs font-extrabold text-amber-300 truncate">Torre</span>
-        <span id="inspBadge" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-900/80 text-sky-100 border border-sky-200/30">Nv. 1</span>
-        <span id="inspRole" class="text-[9px] text-sky-100/85 hidden sm:inline truncate"></span>
+  <aside id="towerInspector" style="display: none; bottom: 84px; z-index: 30;" class="fixed left-1/2 -translate-x-1/2 w-[96vw] max-w-xl rounded-xl inspector-panel px-2.5 py-1.5 flex flex-col gap-1">
+    <div class="flex items-center justify-between gap-2 w-full">
+      <div class="flex items-center gap-1.5 flex-nowrap min-w-0">
+        <span id="inspName" class="text-xs font-extrabold text-amber-300 whitespace-nowrap shrink-0">Torre</span>
+        <span id="inspBadge" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-900/80 text-sky-100 border border-sky-200/30 whitespace-nowrap shrink-0">Nv. 1</span>
+        <span id="inspRole" class="text-[9px] text-sky-100/85 hidden sm:inline truncate min-w-0"></span>
       </div>
-      <div id="inspStats" class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-slate-100 mt-0.5 tabular-nums leading-tight"></div>
-      <div class="mt-1 flex items-center gap-1.5">
-        <div class="flex-1 h-1.5 rounded-full bg-slate-900/85 overflow-hidden">
-          <div id="inspXpBar" class="h-full bg-gradient-to-r from-sky-300 to-amber-300 transition-all duration-200" style="width: 0%"></div>
-        </div>
-        <span id="inspXpText" class="text-[9px] text-sky-100/90 tabular-nums whitespace-nowrap">XP 0/0</span>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-1.5 shrink-0">
-      <select id="inspPriority" class="px-1.5 py-1 rounded-lg bg-slate-900/90 border border-sky-200/35 text-[10px] text-slate-100 focus:outline-none focus:border-amber-300">
-        <option value="first">Primeiro</option>
-        <option value="last">Último</option>
-        <option value="strongest">Mais Forte</option>
-        <option value="closest">Mais Próximo</option>
-      </select>
-
-      <div class="flex flex-col gap-1">
-        <button id="btnBuild" type="button" class="px-2.5 py-1 rounded-md bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-[10px] cursor-pointer whitespace-nowrap leading-none">
-          CONSTRUIR
-        </button>
-        <button id="btnAscend" type="button" style="display:none;" class="px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-[10px] cursor-pointer leading-tight text-center">
-          Ascensão
-        </button>
-        <button id="btnSell" type="button" class="px-2.5 py-1 rounded-md bg-rose-500 hover:bg-rose-400 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-[10px] cursor-pointer whitespace-nowrap leading-none">
-          VENDER
-        </button>
-      </div>
-
-      <button id="btnCloseInspector" type="button" class="w-6 h-6 rounded-md bg-slate-900/80 hover:bg-slate-800 border border-sky-200/30 text-slate-200 text-[10px] font-bold flex items-center justify-center cursor-pointer" title="Fechar">
+      <button id="btnCloseInspector" type="button" class="w-5 h-5 rounded-md bg-slate-900/80 hover:bg-slate-800 border border-sky-200/30 text-slate-200 text-[10px] font-bold flex items-center justify-center cursor-pointer shrink-0" title="Fechar">
         ✕
       </button>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 w-full">
+      <div class="min-w-0 flex-1">
+        <div id="inspStats" class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-slate-100 tabular-nums leading-tight"></div>
+        <div class="mt-1 flex flex-col gap-0.5">
+          <span id="inspXpText" class="text-[9px] text-sky-100/90 tabular-nums whitespace-nowrap leading-none">XP 0/0</span>
+          <div class="w-full h-1.5 rounded-full bg-slate-900/85 overflow-hidden">
+            <div id="inspXpBar" class="h-full bg-gradient-to-r from-sky-300 to-amber-300 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="inspPriority" class="px-1.5 py-1 rounded-lg bg-slate-900/90 border border-sky-200/35 text-[10px] text-slate-100 focus:outline-none focus:border-amber-300">
+          <option value="first">Primeiro</option>
+          <option value="last">Último</option>
+          <option value="strongest">Mais Forte</option>
+          <option value="closest">Mais Próximo</option>
+        </select>
+
+        <div class="flex flex-col gap-1">
+          <button id="btnBuild" type="button" class="px-2.5 py-1 rounded-md bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-[10px] cursor-pointer whitespace-nowrap leading-none">
+            CONSTRUIR
+          </button>
+          <button id="btnAscend" type="button" style="display:none;" class="px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-[10px] cursor-pointer leading-tight text-center">
+            Ascensão
+          </button>
+          <button id="btnSell" type="button" class="px-2.5 py-1 rounded-md bg-rose-500 hover:bg-rose-400 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-[10px] cursor-pointer whitespace-nowrap leading-none">
+            VENDER
+          </button>
+        </div>
+      </div>
     </div>
   </aside>
 
