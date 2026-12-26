@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Hex Defense 2.3 — Tower Defense</title>
+  <title>Hex Defense 2.5 — Tower Defense</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
@@ -115,6 +115,31 @@
       border-radius: 9999px;
     }
 
+    @media (min-width: 900px) {
+      #topHud { top: 14px !important; }
+    }
+
+    .map-card {
+      background: #10243f;
+      border: 1px solid #2b527a;
+      transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+      cursor: pointer;
+    }
+    .map-card:hover {
+      border-color: #7dd3fc;
+      background: #173255;
+    }
+    .map-card.active {
+      border-color: #facc15;
+      background: #1c3a5f;
+      box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.55), 0 8px 18px rgba(0, 0, 0, 0.35);
+    }
+    .map-card.pending {
+      border-color: #fb923c;
+      background: #27223a;
+      box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.65);
+    }
+
     /* Banner de erro exibido APENAS se houver exceção JS não tratada */
     #errorBanner {
       position: fixed;
@@ -209,6 +234,23 @@
         </button>
       </div>
     </div>
+
+    <!-- Linha 3: Mapa ativo e seletor de mapas (Celular / PC) -->
+    <div class="flex items-center justify-between gap-2 pt-1 border-t border-sky-200/15 text-[10px] leading-none">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="text-sky-200/80 shrink-0">Mapa:</span>
+        <strong id="hudMapName" class="text-amber-200 font-extrabold truncate">Caracol</strong>
+        <span id="hudMapMeta" class="text-sky-100/75 tabular-nums whitespace-nowrap shrink-0">32×34 · 1,08×</span>
+      </div>
+      <button id="btnMaps" type="button" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/50 text-sky-100 font-bold text-[10px] cursor-pointer whitespace-nowrap shrink-0" title="Escolher mapa (Celular ou PC)">
+        <svg class="w-3 h-3 text-sky-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+          <line x1="9" y1="3" x2="9" y2="18"/>
+          <line x1="15" y1="6" x2="15" y2="21"/>
+        </svg>
+        <span>Mapas</span>
+      </button>
+    </div>
   </header>
 
   <!-- Toast discreto -->
@@ -275,6 +317,12 @@
             <div id="inspXpBar" class="h-full bg-gradient-to-r from-sky-300 to-amber-300 transition-all duration-200" style="width: 0%"></div>
           </div>
         </div>
+        <div id="inspReloadWrap" style="display: none;" class="flex-col gap-0.5">
+          <span id="inspReloadText" class="text-[9px] text-orange-200/95 tabular-nums whitespace-nowrap leading-none">Recarga 100%</span>
+          <div class="w-full h-1.5 rounded-full bg-slate-900/90 overflow-hidden">
+            <div id="inspReloadBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-300" style="width: 100%"></div>
+          </div>
+        </div>
       </div>
 
       <select id="inspPriority" class="shrink-0 w-[98px] px-2 py-1 rounded-lg bg-slate-900/90 border border-sky-200/35 text-[10px] text-slate-100 focus:outline-none focus:border-amber-300">
@@ -296,12 +344,42 @@
     <div class="w-full max-w-sm rounded-2xl solid-hud p-5 flex flex-col gap-3">
       <h2 class="text-base font-extrabold text-amber-300">Reiniciar Hex Defense?</h2>
       <p class="text-xs text-slate-200 leading-relaxed">
-        Isso apagará o Auto-Save atual e iniciará uma nova partida com <strong>150 de ouro</strong>, <strong>7 vidas</strong> e <strong>Onda 0</strong>.
+        Isso apagará o Auto-Save atual e iniciará uma nova partida em <strong id="resetMapLabel" class="text-amber-200">Caracol (32×34)</strong> com <strong>150 de ouro</strong>, <strong>7 vidas</strong> e <strong>Onda 0</strong>.
       </p>
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="btnCancelReset" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold cursor-pointer">Cancelar</button>
-        <button id="btnConfirmReset" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">Confirmar Reinício</button>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button id="btnResetOpenMaps" type="button" class="px-3 py-2 rounded-xl bg-sky-900/90 hover:bg-sky-800 border border-sky-400/50 text-sky-100 text-xs font-bold cursor-pointer">Trocar mapa</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btnCancelReset" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold cursor-pointer">Cancelar</button>
+          <button id="btnConfirmReset" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">Confirmar Reinício</button>
+        </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Seletor de Mapas (Celular & PC) -->
+  <div id="mapModal" style="display: none; z-index: 60;" class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-xl max-h-[88vh] overflow-y-auto rounded-2xl solid-hud p-4 sm:p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold text-amber-300 leading-tight">Escolher Mapa</h2>
+          <p id="mapScreenHint" class="text-[11px] text-sky-200/85 mt-0.5">Mapas otimizados para celular (gráficos maiores) e para PC (arenas amplas).</p>
+        </div>
+        <button id="btnCloseMaps" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer shrink-0">✕</button>
+      </div>
+
+      <div id="mapGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+      <div id="mapConfirmBox" style="display: none;" class="rounded-xl bg-[#27223a] border border-orange-400/60 p-3 flex flex-col gap-2">
+        <p id="mapConfirmText" class="text-[11px] text-slate-100 leading-snug"></p>
+        <div class="flex justify-end gap-2">
+          <button id="btnCancelMapSwitch" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-[11px] font-bold cursor-pointer">Manter atual</button>
+          <button id="btnConfirmMapSwitch" type="button" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold cursor-pointer">Trocar e iniciar</button>
+        </div>
+      </div>
+
+      <p class="text-[10px] text-slate-300/85 leading-snug">
+        Dica: os mapas <strong class="text-emerald-300">Caracol</strong>, <strong class="text-purple-300">Mini Caracol</strong>, <strong class="text-sky-300">Clássico</strong> e <strong class="text-rose-300">A Curva</strong> entregam gráficos maiores no celular; <strong class="text-amber-300">Serpente</strong> e <strong class="text-violet-300">Caracol Amplo</strong> aproveitam melhor a tela grande do PC.
+      </p>
     </div>
   </div>
 
@@ -384,13 +462,13 @@
     (function () {
       'use strict';
 
-      const SAVE_KEY = 'aegis_hex_save_v5';
+      const SAVE_KEY = 'aegis_hex_save_v6';
       const INITIAL_GOLD = 150;
       const INITIAL_LIVES = 7;
       const STREAK_GOAL = 10;
 
       const TIME_SCALE = 1.0; // Ritmo base 1.0 para manter DPS/cadência alinhados
-      const REF_HEX_R = 6.8; // Referência mobile portrait (~390–412px, splineTotalLen ≈ 747 px) — ritmo original da v2.2 em todas as telas
+      const REF_HEX_R = 6.8; // Referência mobile portrait (v5: splineTotalLen ≈ 2.391 px, Batedor Onda 1 ≈ 59,77s) — ritmo consistente em todas as telas
       const ASCENSION_1_COST = 1200;
       const ASCENSION_2_COST = 7500;
       const ASCENSION_2_MULT = 2.5;
@@ -405,12 +483,13 @@
 
       const BREAKER_ASCENSION_1_COST = 2500;
       const BREAKER_ASCENSION_2_COST = 15000;
+      const BREAKER_ASCENSION_3_COST = 75000;
 
       function getAscensionCost(tower, stage) {
         const isBreaker = tower && tower.type === 'breaker';
         if (stage === 1) return isBreaker ? BREAKER_ASCENSION_1_COST : ASCENSION_1_COST;
         if (stage === 2) return isBreaker ? BREAKER_ASCENSION_2_COST : ASCENSION_2_COST;
-        if (stage === 3) return ASCENSION_3_COST;
+        if (stage === 3) return isBreaker ? BREAKER_ASCENSION_3_COST : ASCENSION_3_COST;
         return FINAL_ASCENSION_COST;
       }
 
@@ -425,29 +504,210 @@
         breaker: 'fireRate'
       });
 
-      const GRID_COLS = 32;
-      const GRID_ROWS = 22;
+      const REF_ROAD_W_PX = 20.27; // Referência da proporção mob/pista no mobile da v4 (6.54 * 3.1)
 
-      const ROAD_WAYPOINTS_NORM = [
-        { x: 0.02, y: 0.20 },
-        { x: 0.14, y: 0.20 },
-        { x: 0.19, y: 0.28 },
-        { x: 0.19, y: 0.70 },
-        { x: 0.25, y: 0.80 },
-        { x: 0.35, y: 0.80 },
-        { x: 0.40, y: 0.70 },
-        { x: 0.40, y: 0.28 },
-        { x: 0.46, y: 0.18 },
-        { x: 0.56, y: 0.18 },
-        { x: 0.61, y: 0.28 },
-        { x: 0.61, y: 0.70 },
-        { x: 0.67, y: 0.80 },
-        { x: 0.77, y: 0.80 },
-        { x: 0.82, y: 0.70 },
-        { x: 0.82, y: 0.32 },
-        { x: 0.88, y: 0.22 },
-        { x: 0.98, y: 0.22 }
-      ];
+      const MAP_ORDER = ['caracol', 'mini_caracol', 'classic', 'acurva', 'serpent', 'caracol_pc'];
+      const MAP_DEFS = {
+        caracol: {
+          id: 'caracol',
+          name: 'Caracol',
+          badge: 'Celular',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50',
+          accent: '#34d399',
+          recommendedDevice: 'mobile',
+          cols: 32,
+          rows: 34,
+          roadWMult: 2.55,
+          roadBlockMult: 1.50,
+          speedScale: 1.08,
+          desc: 'Espiral ampla com gráficos grandes no celular e torres em todas as voltas.',
+          waypoints: [
+            // Entrada topo-esquerda -> Anel externo
+            { x: 0.030, y: 0.055 }, { x: 0.870, y: 0.055 }, { x: 0.935, y: 0.115 },
+            { x: 0.935, y: 0.885 }, { x: 0.870, y: 0.945 },
+            { x: 0.130, y: 0.945 }, { x: 0.065, y: 0.885 },
+            { x: 0.065, y: 0.285 }, { x: 0.130, y: 0.225 },
+            // Anel interno
+            { x: 0.700, y: 0.225 }, { x: 0.765, y: 0.285 },
+            { x: 0.765, y: 0.715 }, { x: 0.700, y: 0.775 },
+            { x: 0.300, y: 0.775 }, { x: 0.235, y: 0.715 },
+            { x: 0.235, y: 0.455 }, { x: 0.300, y: 0.400 },
+            // Curva final até o Núcleo no centro
+            { x: 0.545, y: 0.400 }, { x: 0.595, y: 0.455 },
+            { x: 0.595, y: 0.565 }, { x: 0.525, y: 0.600 },
+            { x: 0.455, y: 0.545 }
+          ]
+        },
+        mini_caracol: {
+          id: 'mini_caracol',
+          name: 'Mini Caracol',
+          badge: 'Celular',
+          badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/50',
+          accent: '#c084fc',
+          recommendedDevice: 'mobile',
+          cols: 24,
+          rows: 22,
+          roadWMult: 1.95,
+          roadBlockMult: 1.20,
+          speedScale: 1.05,
+          desc: 'Espiral compacta com gráficos grandes no celular e spawn no canto superior esquerdo.',
+          waypoints: [
+            // Spawn (círculo roxo) no canto superior esquerdo -> Topo
+            { x: 0.067, y: 0.080 }, { x: 0.680, y: 0.080 }, { x: 0.800, y: 0.115 },
+            // Descida pela direita
+            { x: 0.855, y: 0.220 }, { x: 0.855, y: 0.720 }, { x: 0.800, y: 0.835 },
+            // Base
+            { x: 0.680, y: 0.875 }, { x: 0.250, y: 0.875 }, { x: 0.145, y: 0.820 },
+            // Subida pela esquerda
+            { x: 0.115, y: 0.710 }, { x: 0.115, y: 0.420 }, { x: 0.165, y: 0.315 },
+            // Volta interna -> Núcleo no centro
+            { x: 0.265, y: 0.290 }, { x: 0.505, y: 0.290 }, { x: 0.595, y: 0.345 },
+            { x: 0.625, y: 0.440 }, { x: 0.610, y: 0.545 },
+            { x: 0.540, y: 0.585 }, { x: 0.455, y: 0.545 }, { x: 0.422, y: 0.514 }
+          ]
+        },
+        classic: {
+          id: 'classic',
+          name: 'Clássico',
+          badge: 'Celular / Rápido',
+          badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
+          accent: '#38bdf8',
+          recommendedDevice: 'mobile',
+          cols: 32,
+          rows: 22,
+          roadWMult: 3.10,
+          roadBlockMult: 1.90,
+          speedScale: 1.00,
+          desc: 'Traçado clássico em S da v4, com os maiores gráficos e ondas mais ágeis.',
+          waypoints: [
+            { x: 0.02, y: 0.20 }, { x: 0.14, y: 0.20 }, { x: 0.19, y: 0.28 }, { x: 0.19, y: 0.70 },
+            { x: 0.25, y: 0.80 }, { x: 0.35, y: 0.80 }, { x: 0.40, y: 0.70 }, { x: 0.40, y: 0.28 },
+            { x: 0.46, y: 0.18 }, { x: 0.56, y: 0.18 }, { x: 0.61, y: 0.28 }, { x: 0.61, y: 0.70 },
+            { x: 0.67, y: 0.80 }, { x: 0.77, y: 0.80 }, { x: 0.82, y: 0.70 }, { x: 0.82, y: 0.32 },
+            { x: 0.88, y: 0.22 }, { x: 0.98, y: 0.22 }
+          ]
+        },
+        acurva: {
+          id: 'acurva',
+          name: 'A Curva',
+          badge: 'Celular / PC',
+          badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-400/50',
+          accent: '#fb7185',
+          recommendedDevice: 'mobile',
+          cols: 20,
+          rows: 15,
+          roadWMult: 1.45,
+          roadBlockMult: 0.90,
+          speedScale: 1.04,
+          desc: 'Curva única quase completa (20×15), estrada fina e núcleo próximo do início.',
+          waypoints: [
+            { x: 0.14, y: 0.36 },
+            { x: 0.14, y: 0.18 },
+            { x: 0.28, y: 0.10 },
+            { x: 0.50, y: 0.08 },
+            { x: 0.72, y: 0.10 },
+            { x: 0.86, y: 0.20 },
+            { x: 0.90, y: 0.50 },
+            { x: 0.86, y: 0.80 },
+            { x: 0.72, y: 0.90 },
+            { x: 0.50, y: 0.92 },
+            { x: 0.28, y: 0.90 },
+            { x: 0.14, y: 0.80 },
+            { x: 0.14, y: 0.62 }
+          ]
+        },
+        serpent: {
+          id: 'serpent',
+          name: 'Serpente',
+          badge: 'PC',
+          badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+          accent: '#fbbf24',
+          recommendedDevice: 'desktop',
+          cols: 42,
+          rows: 38,
+          roadWMult: 2.25,
+          roadBlockMult: 1.32,
+          speedScale: 1.00,
+          desc: 'Mapa longo da v5 com ziguezagues verticais e mais de 600 posições de torre.',
+          waypoints: [
+            // Entrada -> Perna 1 (desce)
+            { x: 0.040, y: 0.125 }, { x: 0.075, y: 0.125 }, { x: 0.105, y: 0.185 },
+            { x: 0.105, y: 0.815 },
+            // Curva 1 (baixo) -> Perna 2 (sobe)
+            { x: 0.135, y: 0.875 }, { x: 0.195, y: 0.875 }, { x: 0.225, y: 0.815 },
+            { x: 0.225, y: 0.185 },
+            // Curva 2 (topo) -> Perna 3 (desce)
+            { x: 0.255, y: 0.125 }, { x: 0.315, y: 0.125 }, { x: 0.345, y: 0.185 },
+            { x: 0.345, y: 0.815 },
+            // Curva 3 (baixo) -> Perna 4 (sobe)
+            { x: 0.375, y: 0.875 }, { x: 0.435, y: 0.875 }, { x: 0.465, y: 0.815 },
+            { x: 0.465, y: 0.185 },
+            // Curva 4 (topo) -> Perna 5 (desce)
+            { x: 0.495, y: 0.125 }, { x: 0.555, y: 0.125 }, { x: 0.585, y: 0.185 },
+            { x: 0.585, y: 0.815 },
+            // Curva 5 (baixo) -> Curva 6: Quase Caracol (termina no Núcleo no miolo)
+            { x: 0.620, y: 0.875 }, { x: 0.815, y: 0.875 }, { x: 0.900, y: 0.815 }, { x: 0.935, y: 0.695 },
+            { x: 0.935, y: 0.305 }, { x: 0.900, y: 0.185 }, { x: 0.820, y: 0.110 },
+            { x: 0.750, y: 0.110 }, { x: 0.690, y: 0.170 }, { x: 0.675, y: 0.285 },
+            { x: 0.675, y: 0.560 }, { x: 0.710, y: 0.650 }, { x: 0.775, y: 0.665 },
+            { x: 0.825, y: 0.610 }, { x: 0.840, y: 0.500 }, { x: 0.835, y: 0.360 }
+          ]
+        },
+        caracol_pc: {
+          id: 'caracol_pc',
+          name: 'Caracol Amplo',
+          badge: 'PC',
+          badgeClass: 'bg-violet-500/20 text-violet-300 border-violet-400/50',
+          accent: '#a78bfa',
+          recommendedDevice: 'desktop',
+          cols: 42,
+          rows: 38,
+          roadWMult: 2.25,
+          roadBlockMult: 1.32,
+          speedScale: 1.08,
+          desc: 'Espiral completa de 3 voltas com corredores largos para grandes defesas no PC.',
+          waypoints: [
+            // Anel 1 (externo)
+            { x: 0.025, y: 0.055 }, { x: 0.900, y: 0.055 }, { x: 0.948, y: 0.102 },
+            { x: 0.948, y: 0.898 }, { x: 0.900, y: 0.945 },
+            { x: 0.100, y: 0.945 }, { x: 0.052, y: 0.898 },
+            { x: 0.052, y: 0.235 }, { x: 0.100, y: 0.190 },
+            // Anel 2 (intermediário)
+            { x: 0.765, y: 0.190 }, { x: 0.812, y: 0.235 },
+            { x: 0.812, y: 0.765 }, { x: 0.765, y: 0.810 },
+            { x: 0.235, y: 0.810 }, { x: 0.188, y: 0.765 },
+            { x: 0.188, y: 0.375 }, { x: 0.235, y: 0.330 },
+            // Anel 3 (interno) -> Núcleo no miolo
+            { x: 0.625, y: 0.330 }, { x: 0.672, y: 0.375 },
+            { x: 0.672, y: 0.625 }, { x: 0.625, y: 0.670 },
+            { x: 0.375, y: 0.670 }, { x: 0.328, y: 0.625 },
+            { x: 0.328, y: 0.495 }, { x: 0.375, y: 0.460 },
+            { x: 0.500, y: 0.460 }, { x: 0.540, y: 0.500 }, { x: 0.500, y: 0.545 }
+          ]
+        }
+      };
+
+      const DEFAULT_MAP_ID = 'caracol';
+      let activeMap = MAP_DEFS[DEFAULT_MAP_ID];
+      let pendingMapId = null;
+
+      function getMobScale() {
+        return (layout.hexR * activeMap.roadWMult) / REF_ROAD_W_PX;
+      }
+
+      function syncMapHUD() {
+        const nameEl = document.getElementById('hudMapName');
+        const metaEl = document.getElementById('hudMapMeta');
+        const resetLbl = document.getElementById('resetMapLabel');
+        if (nameEl) nameEl.textContent = `${activeMap.name} · ${activeMap.badge}`;
+        if (metaEl) {
+          const spd = activeMap.speedScale.toFixed(2).replace('.', ',');
+          metaEl.textContent = `${activeMap.cols}×${activeMap.rows} · ${spd}×`;
+        }
+        if (resetLbl) {
+          resetLbl.textContent = `${activeMap.name} (${activeMap.cols}×${activeMap.rows})`;
+        }
+      }
 
       const TOWER_ORDER = ['sentinel', 'repeater', 'ballista', 'cryo', 'pyro', 'voltaic', 'alchemist', 'breaker'];
 
@@ -472,7 +732,7 @@
           name: 'Repetidora',
           role: 'Tiro Rápido',
           cost: 75,
-          damage: 15,
+          damage: 12,
           rangeHex: 12.5,
           fireRate: 5,
           color: '#d4c089',
@@ -489,7 +749,7 @@
           cost: 80,
           damage: 150,
           rangeHex: 17.5,
-          fireRate: 0.45,
+          fireRate: 0.5,
           color: '#c46b84',
           accent: '#ebd0d8',
           style: 'heavy',
@@ -585,8 +845,8 @@
         { id: 'carapace', name: 'Couraça Férrea', hp: 220,  speed: 20.0,  reward: 14,  armor: 0.50, radius: 11.5, color: '#e2e8f0', xpMult: 1.98, dodge: 0 },
         { id: 'titan',    name: 'Titã Arcano',    hp: 300,  speed: 25.0,  reward: 18,  armor: 0.25, radius: 18.0, color: 'rgba(125, 211, 252, 0.78)', regen: 4, xpMult: 2.42, dodge: 0 },
         { id: 'boss',     name: 'Soberano Aegis', hp: 2500, speed: 18.0,  reward: 100, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00, dodge: 0 },
-        { id: 'boss_haste', name: 'Soberano Veloz', hp: 1600, speed: 25.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, healMin: 0.25, healMax: 0.40, regen: 9, xpMult: 5.50, dodge: 0 },
-        { id: 'boss_supreme', name: 'Soberano Supremo', hp: 1600, speed: 25.0, reward: 100, armor: 0.30, radius: 25, color: '#dc143c', isBoss: true, elemImmune: true, hasHaste: true, canDestroyTower: true, healMin: 0.25, healMax: 0.40, regen: 9, xpMult: 6.50, dodge: 0 }
+        { id: 'boss_haste', name: 'Soberano Veloz', hp: 1600, speed: 22.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, healMin: 0.25, healMax: 0.40, hasteMult1: 2, hasteMult2: 3, regen: 9, xpMult: 5.50, dodge: 0 },
+        { id: 'boss_supreme', name: 'Soberano Supremo', hp: 1600, speed: 22.0, reward: 100, armor: 0.30, radius: 25, color: '#dc143c', isBoss: true, elemImmune: true, hasHaste: true, canDestroyTower: true, healMin: 0.25, healMax: 0.40, hasteMult1: 2, hasteMult2: 3, regen: 9, xpMult: 6.50, dodge: 0 }
       ];
 
       const AudioSys = {
@@ -1159,8 +1419,8 @@
       function pixelToHex(px, py) {
         const maxD = layout.hexR * 1.05;
         let best = null, bestD = maxD;
-        for (let row = 0; row < GRID_ROWS; row++) {
-          for (let col = 0; col < GRID_COLS; col++) {
+        for (let row = 0; row < activeMap.rows; row++) {
+          for (let col = 0; col < activeMap.cols; col++) {
             const p = hexToPixel(col, row);
             const d = Math.hypot(px - p.x, py - p.y);
             if (d < bestD) { bestD = d; best = { col, row }; }
@@ -1230,24 +1490,28 @@
 
           const hud = document.getElementById('topHud');
           const bar = document.getElementById('towerBarWrapper');
+          const insp = document.getElementById('towerInspector');
           const hudRect = hud ? hud.getBoundingClientRect() : null;
           const hudBottom = (hudRect && hudRect.bottom > 0) ? hudRect.bottom + 8 : 158;
           const barH = bar ? Math.max(58, bar.getBoundingClientRect().height) : 72;
+          const inspVisible = insp && insp.style.display !== 'none';
+          const inspH = inspVisible ? Math.max(120, Math.round(insp.getBoundingClientRect().height)) : 146;
+          const bottomReserve = barH + 14 + inspH + 8;
 
           const availW = Math.max(200, vw - 16);
-          const availH = Math.max(180, vh - hudBottom - barH - 22);
+          const availH = Math.max(180, vh - hudBottom - bottomReserve);
 
-          const rByW = availW / (Math.sqrt(3) * (GRID_COLS + 0.5));
-          const rByH = availH / (1.5 * (GRID_ROWS - 1) + 2.0);
-          layout.hexR = Math.max(5.5, Math.min(18, Math.min(rByW, rByH)));
+          const rByW = availW / (Math.sqrt(3) * (activeMap.cols + 0.5));
+          const rByH = availH / (1.5 * (activeMap.rows - 1) + 2.0);
+          layout.hexR = Math.max(4.0, Math.min(18, Math.min(rByW, rByH)));
 
-          const gridW = Math.sqrt(3) * layout.hexR * (GRID_COLS - 0.5);
-          const gridH = 1.5 * layout.hexR * (GRID_ROWS - 1);
+          const gridW = Math.sqrt(3) * layout.hexR * (activeMap.cols - 0.5);
+          const gridH = 1.5 * layout.hexR * (activeMap.rows - 1);
 
           layout.originX = (vw - gridW) * 0.5 + Math.sqrt(3) * layout.hexR * 0.25;
-          layout.originY = hudBottom + Math.max(8, (availH - gridH) * 0.45) + layout.hexR * 0.9;
+          layout.originY = hudBottom + Math.max(6, (availH - gridH) * 0.45) + layout.hexR * 0.9;
 
-          const rawPts = ROAD_WAYPOINTS_NORM.map((wp) => ({
+          const rawPts = activeMap.waypoints.map((wp) => ({
             x: layout.originX + wp.x * gridW,
             y: layout.originY + wp.y * gridH
           }));
@@ -1262,9 +1526,9 @@
           layout.splineTotalLen = Math.max(1, len);
 
           layout.pathSet.clear();
-          const roadBlockRadius = layout.hexR * 1.9;
-          for (let row = 0; row < GRID_ROWS; row++) {
-            for (let col = 0; col < GRID_COLS; col++) {
+          const roadBlockRadius = layout.hexR * activeMap.roadBlockMult;
+          for (let row = 0; row < activeMap.rows; row++) {
+            for (let col = 0; col < activeMap.cols; col++) {
               const hp = hexToPixel(col, row);
               for (let i = 1; i < spline.length; i += 2) {
                 if (distPointToSeg(hp.x, hp.y, spline[i - 1].x, spline[i - 1].y, spline[i].x, spline[i].y) <= roadBlockRadius) {
@@ -1279,9 +1543,11 @@
             const p = hexToPixel(t.col, t.row);
             t.x = p.x; t.y = p.y;
           }
+          const mobScale = getMobScale();
           for (const e of state.enemies) {
             const pos = sampleSpline(e.progress);
             e.x = pos.x; e.y = pos.y;
+            e.radius = (e.arch ? e.arch.radius : 8) * mobScale;
           }
 
           if (state.ambientDust.length === 0) {
@@ -1340,7 +1606,7 @@
         const mult1 = !asc1
           ? 1
           : (weakSpot === statKey
-            ? ((((towerType === 'ballista' || towerType === 'breaker') && statKey === 'fireRate') || (towerType === 'repeater' && statKey === 'damage')) ? 1.1 : 1)
+            ? 1.1
             : asc1Factor);
         const asc2Factor = statKey === 'area'
           ? (towerType === 'cryo' ? 1.5 : ASCENSION_2_AREA_MULT)
@@ -1454,7 +1720,7 @@
       function isBuildable(c, r) {
         const fp = getTowerFootprint(c, r);
         for (const h of fp) {
-          if (h.col < 0 || h.col >= GRID_COLS || h.row < 0 || h.row >= GRID_ROWS) return false;
+          if (h.col < 0 || h.col >= activeMap.cols || h.row < 0 || h.row >= activeMap.rows) return false;
           if (layout.pathSet.has(keyOf(h.col, h.row))) return false;
           if (getTowerAt(h.col, h.row)) return false;
         }
@@ -1508,10 +1774,10 @@
             ballista:  `${t.def.name}: Ascensão aplicada (dano ×3; área ×1,5; cadência ×1,1).`,
             breaker:   `${t.def.name}: Ascensão aplicada (dano ×3; área ×1,5; cadência ×1,1).`,
             repeater:  `${t.def.name}: Ascensão aplicada (dano ×1,1; área ×1,5; cadência ×3).`,
-            cryo:      `${t.def.name}: Ascensão aplicada (dano ×1,0; cadência ×1,5; área/AoE ×1,25; duração ×1,5).`,
-            voltaic:   `${t.def.name}: Ascensão aplicada (dano ×3; cadência ×1,5; área ×1,0).`,
-            pyro:      `${t.def.name}: Ascensão aplicada (dano e cadência ×3; área ×1,0).`,
-            alchemist: `${t.def.name}: Ascensão aplicada (dano e cadência ×3; área ×1,0).`,
+            cryo:      `${t.def.name}: Ascensão aplicada (dano ×1,1; cadência ×1,5; área/AoE ×1,25; duração ×1,5).`,
+            voltaic:   `${t.def.name}: Ascensão aplicada (dano ×3; cadência ×1,5; área ×1,1).`,
+            pyro:      `${t.def.name}: Ascensão aplicada (dano e cadência ×3; área ×1,1).`,
+            alchemist: `${t.def.name}: Ascensão aplicada (dano e cadência ×3; área ×1,1).`,
             sentinel:  `${t.def.name}: Ascensão aplicada (dano e cadência ×3; área ×1,5).`
           };
           showToast(asc1Msgs[t.type] || `${t.def.name}: Ascensão aplicada!`);
@@ -1525,10 +1791,11 @@
           spawnFloat(t.x, t.y - 18, 'ASCENSÃO 2 ×2,5!', '#38bdf8');
           showToast(`${t.def.name}: Ascensão 2 aplicada (×2,5; mín. ×1,33 no Ponto Fraco)!`);
         } else if (!t.asc3) {
-          if (state.gold < ASCENSION_3_COST) { showToast('Ouro insuficiente para Ascensão 3!'); return; }
-          state.gold -= ASCENSION_3_COST;
+          const cost3 = getAscensionCost(t, 3);
+          if (state.gold < cost3) { showToast('Ouro insuficiente para Ascensão 3!'); return; }
+          state.gold -= cost3;
           t.asc3 = true;
-          t.totalInvested += ASCENSION_3_COST;
+          t.totalInvested += cost3;
           AudioSys.playLevelUp();
           spawnFloat(t.x, t.y - 18, 'ASCENSÃO 3 ×3!', '#a855f7');
           showToast(`${t.def.name}: Ascensão 3 aplicada (×3; ×1,5 no Ponto Fraco)!`);
@@ -1578,6 +1845,7 @@
       function startNextWave() {
         if (state.gameOver) return;
         const wasActive = state.waveActive;
+        const hasEnemiesOnField = wasActive && state.enemies.some((e) => e.hp > 0 && !e.waitingAtCore);
         state.wave += 1;
         state.waveActive = true;
         if (wasActive) {
@@ -1589,6 +1857,13 @@
         state.paused = false;
 
         const w = state.wave;
+        if (hasEnemiesOnField) {
+          const prevWave = Math.max(1, w - 1);
+          const earlyBonus = Math.max(1, Math.round((100 + (prevWave * 20) * ((prevWave - 1) * 0.25)) * 0.10));
+          state.gold += earlyBonus;
+          syncGoldHUD();
+          spawnFloat(layout.width * 0.5, 195, `+${earlyBonus}g (+10% Antecipar!)`, '#4ade80');
+        }
 
         // Onda 33: Boss surpresa (apenas o Boss, imune a elementos e com Haste)
         if (w === 33) {
@@ -1820,7 +2095,7 @@
           missTextCd: 0,
           waitingAtCore: false,
           waitSlot: -1,
-          radius: arch.radius, color: arch.color,
+          radius: arch.radius * getMobScale(), color: arch.color,
           isBoss: !!arch.isBoss,
           canDestroyTower: !!arch.canDestroyTower,
           destroyTowerCooldown: 0,
@@ -1987,8 +2262,8 @@
           if (e.missTextCd > 0) e.missTextCd = Math.max(0, e.missTextCd - simDt);
           if (e.waitingAtCore) {
             const corePt = layout.splineSamples[layout.splineSamples.length - 1] || { x: e.x, y: e.y };
-            const ang = (e.waitSlot === 0 ? Math.PI * 0.78 : (e.waitSlot === 1 ? Math.PI * 1.22 : Math.PI * 0.5));
-            const dist = layout.hexR * 2.15;
+            const ang = (e.waitSlot === 0 ? Math.PI * 1.15 : (e.waitSlot === 1 ? Math.PI * 1.50 : Math.PI * 1.85));
+            const dist = layout.hexR * 2.05;
             e.x = corePt.x + Math.cos(ang) * dist;
             e.y = corePt.y + Math.sin(ang) * dist;
             continue;
@@ -2034,7 +2309,9 @@
             e.poisonDps = 0; e.poisonSource = null;
             e.tempElemImmuneTimer = Math.max(e.tempElemImmuneTimer || 0, 1.0);
             e.elemImmune = true;
-            e.tempHasteTimer = Math.max(e.tempHasteTimer || 0, 1.0);
+            if (!e.hasHaste) {
+              e.tempHasteTimer = Math.max(e.tempHasteTimer || 0, 1.0);
+            }
             e.healPulse = 0.9;
             AudioSys.playHeal();
             spawnFloat(e.x, e.y - e.radius - 14, 'CURA • IMUNE + HASTE', '#4ade80');
@@ -2157,10 +2434,10 @@
 
           if (!isDestroyingTower) {
             const mult = e.stunTimer > 0 ? 0 : (e.freezeTimer > 0 ? (1 - e.slowFactor) : 1);
-            const hasteMult = e.tempHasteTimer > 0 ? 2 : 1;
+            const hasteMult = (!e.hasHaste && e.tempHasteTimer > 0) ? 2 : 1;
             const effSpeed = e.speed * hasteMult;
             const resScale = layout.hexR / REF_HEX_R;
-            e.progress += (effSpeed * resScale * mult * simDt) / layout.splineTotalLen;
+            e.progress += (effSpeed * resScale * activeMap.speedScale * mult * simDt) / layout.splineTotalLen;
           }
 
           if (e.progress >= 1) {
@@ -2171,9 +2448,9 @@
               e.progress = 1;
               e.waitSlot = waiting.length;
               const corePt = layout.splineSamples[layout.splineSamples.length - 1] || { x: e.x, y: e.y };
-              const ang = (e.waitSlot === 0 ? Math.PI * 0.78 : (e.waitSlot === 1 ? Math.PI * 1.22 : Math.PI * 0.5));
-              e.x = corePt.x + Math.cos(ang) * (layout.hexR * 2.15);
-              e.y = corePt.y + Math.sin(ang) * (layout.hexR * 2.15);
+              const ang = (e.waitSlot === 0 ? Math.PI * 1.15 : (e.waitSlot === 1 ? Math.PI * 1.50 : Math.PI * 1.85));
+              e.x = corePt.x + Math.cos(ang) * (layout.hexR * 2.05);
+              e.y = corePt.y + Math.sin(ang) * (layout.hexR * 2.05);
 
               if (waiting.length + 1 >= 3) {
                 const toRemove = waiting.slice(0, 2).concat([e]);
@@ -2507,8 +2784,8 @@
         }
 
         const r = layout.hexR;
-        for (let row = 0; row < GRID_ROWS; row++) {
-          for (let col = 0; col < GRID_COLS; col++) {
+        for (let row = 0; row < activeMap.rows; row++) {
+          for (let col = 0; col < activeMap.cols; col++) {
             const p = hexToPixel(col, row);
             const isRoad = layout.pathSet.has(keyOf(col, row));
             if (isRoad) {
@@ -2540,14 +2817,14 @@
             ctx.moveTo(pts[0].x, pts[0].y);
             for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
           };
-          const roadW = r * 3.1;
+          const roadW = r * activeMap.roadWMult;
           trace(); ctx.strokeStyle = 'rgba(12, 28, 46, 0.44)'; ctx.lineWidth = roadW * 1.12; ctx.stroke();
           trace(); ctx.strokeStyle = '#b8a88a'; ctx.lineWidth = roadW * 0.98; ctx.stroke();
           trace(); ctx.strokeStyle = '#d8ccb4'; ctx.lineWidth = roadW * 0.78; ctx.stroke();
           trace();
           ctx.strokeStyle = 'rgba(71, 85, 105, 0.36)';
-          ctx.lineWidth = Math.max(1.5, r * 0.16);
-          ctx.setLineDash([7, 13]);
+          ctx.lineWidth = Math.max(1.2, r * 0.14);
+          ctx.setLineDash([Math.max(4, r * 0.85), Math.max(7, r * 1.45)]);
           ctx.lineDashOffset = -timeSec * 30;
           ctx.stroke();
           ctx.setLineDash([]);
@@ -2589,7 +2866,7 @@
           const valid = !existing && isBuildable(col, row);
 
           for (const h of fp) {
-            if (h.col < 0 || h.col >= GRID_COLS || h.row < 0 || h.row >= GRID_ROWS) continue;
+            if (h.col < 0 || h.col >= activeMap.cols || h.row < 0 || h.row >= activeMap.rows) continue;
             const hp = hexToPixel(h.col, h.row);
             drawHex(hp.x, hp.y, r - 0.5);
             ctx.fillStyle = existing
@@ -3054,11 +3331,12 @@
             }
           }
 
+          const ms = Math.max(0.45, Math.min(1.35, getMobScale()));
           if ((e.hasHaste && e.hasteLevel >= 1) || e.tempHasteTimer > 0) {
             ctx.save();
             const isMaxHaste = e.hasteLevel >= 2;
-            const auraR = e.radius + (isMaxHaste ? 14 : 9);
-            const gAura = ctx.createRadialGradient(e.x, e.y, e.radius * 0.85, e.x, e.y, auraR + 4);
+            const auraR = e.radius + (isMaxHaste ? 14 : 9) * ms;
+            const gAura = ctx.createRadialGradient(e.x, e.y, e.radius * 0.85, e.x, e.y, auraR + 4 * ms);
             if (isMaxHaste) {
               gAura.addColorStop(0, 'rgba(220, 38, 38, 0.92)');
               gAura.addColorStop(0.65, 'rgba(255, 30, 30, 0.78)');
@@ -3069,10 +3347,10 @@
               gAura.addColorStop(1, 'rgba(239, 68, 68, 0)');
             }
             ctx.fillStyle = gAura;
-            ctx.beginPath(); ctx.arc(e.x, e.y, auraR + 4, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(e.x, e.y, auraR + 4 * ms, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = isMaxHaste ? '#ff3b30' : 'rgba(239, 68, 68, 0.92)';
-            ctx.lineWidth = isMaxHaste ? 4.5 : 3;
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + (isMaxHaste ? 8 : 5), 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = Math.max(1.8, (isMaxHaste ? 4.5 : 3) * ms);
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + (isMaxHaste ? 8 : 5) * ms, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
           }
 
@@ -3080,32 +3358,34 @@
             const pRatio = 1 - (e.healPulse / 0.9);
             ctx.save();
             ctx.strokeStyle = `rgba(74, 222, 128, ${Math.max(0, e.healPulse / 0.9)})`;
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 6 + pRatio * 22, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = Math.max(1.6, 4 * ms);
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + (6 + pRatio * 22) * ms, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
           }
 
           if (e.freezeTimer > 0) {
-            ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 2.8, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = Math.max(1.2, 2 * ms);
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 2.8 * ms, 0, Math.PI * 2); ctx.stroke();
           }
           if (e.poisonDps > 0) {
-            ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 1.6;
-            ctx.setLineDash([3, 3]);
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 4.8, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = '#4ade80'; ctx.lineWidth = Math.max(1.0, 1.6 * ms);
+            ctx.setLineDash([Math.max(2, 3 * ms), Math.max(2, 3 * ms)]);
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 4.8 * ms, 0, Math.PI * 2); ctx.stroke();
             ctx.setLineDash([]);
           }
           if (e.stunTimer > 0) {
-            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.2;
-            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 3.6, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = Math.max(1.2, 2.2 * ms);
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.radius + 3.6 * ms, 0, Math.PI * 2); ctx.stroke();
           }
 
-          const bw = Math.max(18, e.radius * 2.2);
+          const bw = Math.max(12, e.radius * 2.3);
+          const bh = Math.max(2.5, Math.min(4.5, e.radius * 0.42));
+          const yBar = e.y - e.radius - Math.max(4, e.radius * 0.55);
           const ratio = Math.max(0, e.hp / e.maxHp);
           ctx.fillStyle = 'rgba(2,6,23,0.8)';
-          ctx.fillRect(e.x - bw * 0.5, e.y - e.radius - 9, bw, 4);
+          ctx.fillRect(e.x - bw * 0.5, yBar, bw, bh);
           ctx.fillStyle = ratio > 0.5 ? '#4ade80' : (ratio > 0.25 ? '#facc15' : '#f87171');
-          ctx.fillRect(e.x - bw * 0.5, e.y - e.radius - 9, bw * ratio, 4);
+          ctx.fillRect(e.x - bw * 0.5, yBar, bw * ratio, bh);
           ctx.restore();
         }
 
@@ -3129,7 +3409,7 @@
             ctx.strokeStyle = `rgba(249, 115, 22, ${pulse})`;
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.arc(t.x, t.y, 24 + pulse * 6, 0, Math.PI * 2);
+            ctx.arc(t.x, t.y, Math.max(12, layout.hexR * 2.1) + pulse * 4, 0, Math.PI * 2);
             ctx.stroke();
 
             // Texto da contagem na tela (topo central, responsivo e abaixo do HUD)
@@ -3155,8 +3435,8 @@
             ctx.fillStyle = '#ff3b30';
             ctx.strokeStyle = '#0f172a';
             ctx.lineWidth = 4;
-            ctx.strokeText(`${secs}`, t.x, t.y - 34);
-            ctx.fillText(`${secs}`, t.x, t.y - 34);
+            ctx.strokeText(`${secs}`, t.x, t.y - Math.max(20, layout.hexR * 2.6));
+            ctx.fillText(`${secs}`, t.x, t.y - Math.max(20, layout.hexR * 2.6));
             ctx.restore();
           }
         }
@@ -3220,7 +3500,7 @@
       }
 
       function drawTower(x, y, angle, recoil, def, level, asc1, asc2, asc3, ascFinal) {
-        const r = Math.max(12, layout.hexR * 1.95);
+        const r = Math.max(8, layout.hexR * 1.95);
         ctx.save();
         ctx.translate(x, y);
 
@@ -3244,7 +3524,8 @@
         ctx.rotate(angle);
         ctx.fillStyle = def.color;
         const len = def.style === 'heavy' ? r * 1.05 : r * 0.80;
-        const thick = def.style === 'heavy' ? 6.5 : (def.style === 'fast' ? 3.8 : 5.0);
+        const tScale = Math.min(1.3, Math.max(0.68, r / 12.75));
+        const thick = (def.style === 'heavy' ? 6.5 : (def.style === 'fast' ? 3.8 : 5.0)) * tScale;
         ctx.fillRect(-recoil, -thick * 0.5, len, thick);
 
         ctx.rotate(-angle);
@@ -3253,7 +3534,7 @@
 
         if (level > 1) {
           ctx.fillStyle = '#0f172a';
-          ctx.font = '900 9px Inter, sans-serif';
+          ctx.font = `900 ${Math.max(7, Math.round(r * 0.72))}px Inter, sans-serif`;
           ctx.textAlign = 'center';
           ctx.fillText(String(level), 0, 3);
         }
@@ -3393,6 +3674,23 @@
           const pct = Math.min(100, (existing.xp / need) * 100);
           document.getElementById('inspXpBar').style.width = `${pct}%`;
           document.getElementById('inspXpText').textContent = `XP ${Math.floor(existing.xp)}/${need} (${Math.floor(pct)}%)`;
+          const reloadWrap = document.getElementById('inspReloadWrap');
+          const reloadBar = document.getElementById('inspReloadBar');
+          const reloadText = document.getElementById('inspReloadText');
+          if (reloadWrap && reloadBar && reloadText) {
+            if (existing.type === 'breaker') {
+              const maxCd = 1 / Math.max(0.1, st.fireRate);
+              const remCd = Math.max(0, existing.cooldown || 0);
+              const reloadPct = Math.max(0, Math.min(100, (1 - remCd / maxCd) * 100));
+              reloadWrap.style.display = 'flex';
+              reloadBar.style.width = `${reloadPct}%`;
+              reloadText.textContent = remCd <= 0.02
+                ? 'Recarga pronta (100%)'
+                : `Recarga ${Math.floor(reloadPct)}% (${remCd.toFixed(1)}s)`;
+            } else {
+              reloadWrap.style.display = 'none';
+            }
+          }
           prio.value = existing.priority;
           prio.disabled = false;
 
@@ -3412,10 +3710,11 @@
             lblAsc.textContent = `${formatCompact(cost2)}g`;
             lblAsc.className = `text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${btnAsc.disabled ? 'text-slate-400' : 'text-amber-300'}`;
           } else if (!existing.asc3) {
+            const cost3 = getAscensionCost(existing, 3);
             wrapAsc.style.display = 'flex';
-            btnAsc.disabled = state.gold < ASCENSION_3_COST;
-            btnAsc.title = `Ascensão 3 (${ASCENSION_3_COST.toLocaleString('pt-BR')}g)`;
-            lblAsc.textContent = `${formatCompact(ASCENSION_3_COST)}g`;
+            btnAsc.disabled = state.gold < cost3;
+            btnAsc.title = `Ascensão 3 (${cost3.toLocaleString('pt-BR')}g)`;
+            lblAsc.textContent = `${formatCompact(cost3)}g`;
             lblAsc.className = `text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${btnAsc.disabled ? 'text-slate-400' : 'text-amber-300'}`;
           } else if (!existing.ascFinal) {
             wrapAsc.style.display = 'flex';
@@ -3446,6 +3745,7 @@
             <span class="whitespace-nowrap truncate">Custo: <b>${def.cost}g</b></span>
           `;
           document.getElementById('inspXpBar').style.width = '0%';
+          const rwBuild = document.getElementById('inspReloadWrap'); if (rwBuild) rwBuild.style.display = 'none';
           document.getElementById('inspXpText').textContent = 'Nova';
           prio.disabled = true;
 
@@ -3466,6 +3766,7 @@
       function saveGame() {
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify({
+            mapId: activeMap.id,
             gold: state.gold, lives: state.lives, wave: state.wave,
             intactStreak: state.intactStreak, totalKills: state.totalKills,
             speed: state.speed, sound: AudioSys.enabled,
@@ -3485,6 +3786,14 @@
           if (!raw) return;
           const d = JSON.parse(raw);
           if (!d || typeof d.gold !== 'number') return;
+          if (d.mapId && MAP_DEFS[d.mapId]) {
+            activeMap = MAP_DEFS[d.mapId];
+          } else {
+            // Compatibilidade com saves antigos da v5 (sem mapId): preserva o mapa Serpente 42×38
+            activeMap = MAP_DEFS.serpent;
+          }
+          resizeCanvas();
+          syncMapHUD();
           state.gold = d.gold;
           state.lives = typeof d.lives === 'number' ? d.lives : INITIAL_LIVES;
           state.wave = typeof d.wave === 'number' ? d.wave : 0;
@@ -3542,6 +3851,7 @@
         state.fireZones = [];
         state.lightningArcs = [];
         document.getElementById('gameOverModal').style.display = 'none';
+        syncMapHUD();
         renderTowerBar();
         updateHUD();
         updateInspector();
@@ -3670,8 +3980,149 @@
         document.getElementById('rankingModal').style.display = 'none';
       });
 
+      function buildMapPreviewSvg(mapDef) {
+        const w = 160, h = 112, pad = 10;
+        const aspect = (Math.sqrt(3) * (mapDef.cols - 0.5)) / Math.max(1, 1.5 * (mapDef.rows - 1));
+        let drawW = w - pad * 2;
+        let drawH = drawW / aspect;
+        if (drawH > h - pad * 2) {
+          drawH = h - pad * 2;
+          drawW = drawH * aspect;
+        }
+        const ox = (w - drawW) * 0.5;
+        const oy = (h - drawH) * 0.5;
+        const raw = mapDef.waypoints.map((wp) => ({ x: ox + wp.x * drawW, y: oy + wp.y * drawH }));
+        const sp = catmullRom(chaikinSmooth(raw, 2), 6);
+        const dPath = sp.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const start = sp[0];
+        const end = sp[sp.length - 1];
+        return `
+          <svg viewBox="0 0 ${w} ${h}" class="w-full h-[92px] rounded-xl bg-[#0b192c] border border-sky-200/20 block">
+            <rect x="${(ox - 3).toFixed(1)}" y="${(oy - 3).toFixed(1)}" width="${(drawW + 6).toFixed(1)}" height="${(drawH + 6).toFixed(1)}" rx="6" fill="#17385d" stroke="rgba(125,211,252,0.22)" stroke-width="1"/>
+            <path d="${dPath}" fill="none" stroke="rgba(8,20,36,0.65)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${dPath}" fill="none" stroke="#b8a88a" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${dPath}" fill="none" stroke="#d8ccb4" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="${start.x.toFixed(1)}" cy="${start.y.toFixed(1)}" r="4.8" fill="#a855f7" stroke="#f5d0fe" stroke-width="1.4"/>
+            <circle cx="${end.x.toFixed(1)}" cy="${end.y.toFixed(1)}" r="5.2" fill="#38bdf8" stroke="#fef08a" stroke-width="1.6"/>
+          </svg>`;
+      }
+
+      function hideMapConfirm() {
+        pendingMapId = null;
+        const box = document.getElementById('mapConfirmBox');
+        if (box) box.style.display = 'none';
+      }
+
+      function renderMapModal() {
+        const grid = document.getElementById('mapGrid');
+        const hint = document.getElementById('mapScreenHint');
+        if (!grid) return;
+        const isDesktop = window.innerWidth >= 900;
+        if (hint) {
+          hint.textContent = isDesktop
+            ? 'Tela grande detectada: Serpente e Caracol Amplo aproveitam bem o PC, mas qualquer mapa funciona.'
+            : 'Tela compacta detectada: Caracol, Mini Caracol, Clássico e A Curva entregam os maiores gráficos no celular.';
+        }
+        grid.innerHTML = MAP_ORDER.map((id) => {
+          const m = MAP_DEFS[id];
+          const isActive = activeMap.id === m.id;
+          const isPending = pendingMapId === m.id;
+          const idealNow = (isDesktop && m.recommendedDevice === 'desktop') || (!isDesktop && m.recommendedDevice === 'mobile');
+          const spd = m.speedScale.toFixed(2).replace('.', ',');
+          return `
+            <button type="button" data-map-id="${m.id}" class="map-card ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''} text-left rounded-2xl p-2.5 flex flex-col gap-2 w-full">
+              <div class="flex items-center justify-between gap-1.5 w-full">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <strong class="text-xs font-extrabold text-slate-100 truncate">${escapeHtml(m.name)}</strong>
+                  <span class="px-1.5 py-0.5 rounded-md border text-[9px] font-bold whitespace-nowrap ${m.badgeClass}">${escapeHtml(m.badge)}</span>
+                </div>
+                ${isActive
+                  ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[9px] font-black shrink-0">ATIVO</span>'
+                  : (idealNow ? '<span class="text-[9px] font-bold text-emerald-300 shrink-0">★ Ideal</span>' : '')}
+              </div>
+              ${buildMapPreviewSvg(m)}
+              <div class="flex items-center justify-between gap-2 text-[10px] text-sky-100/85 tabular-nums">
+                <span>Grade <b>${m.cols}×${m.rows}</b></span>
+                <span>Vel. inimigos <b>${spd}×</b></span>
+              </div>
+              <p class="text-[10px] text-slate-300 leading-snug">${escapeHtml(m.desc)}</p>
+            </button>`;
+        }).join('');
+
+        grid.querySelectorAll('[data-map-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-map-id');
+            if (!targetId || !MAP_DEFS[targetId]) return;
+            AudioSys.playUi('click');
+            if (targetId === activeMap.id) {
+              hideMapConfirm();
+              document.getElementById('mapModal').style.display = 'none';
+              return;
+            }
+            const hasProgress = (state.wave > 0 || state.towers.length > 0 || state.enemies.length > 0);
+            if (!hasProgress) {
+              applyMapSwitch(targetId);
+              document.getElementById('mapModal').style.display = 'none';
+              return;
+            }
+            pendingMapId = targetId;
+            const target = MAP_DEFS[targetId];
+            const box = document.getElementById('mapConfirmBox');
+            const txt = document.getElementById('mapConfirmText');
+            if (txt) {
+              txt.innerHTML = `Trocar de <strong>${escapeHtml(activeMap.name)}</strong> para <strong class="text-amber-200">${escapeHtml(target.name)} (${target.cols}×${target.rows})</strong> iniciará uma nova partida com <strong>150g</strong>, <strong>7 vidas</strong> e <strong>Onda 0</strong>.`;
+            }
+            if (box) box.style.display = 'flex';
+            renderMapModal();
+          });
+        });
+      }
+
+      function openMapModal() {
+        hideMapConfirm();
+        renderMapModal();
+        const modal = document.getElementById('mapModal');
+        if (modal) modal.style.display = 'flex';
+      }
+
+      function applyMapSwitch(mapId) {
+        if (!MAP_DEFS[mapId]) return;
+        activeMap = MAP_DEFS[mapId];
+        hideMapConfirm();
+        resizeCanvas();
+        resetGame();
+        showToast(`Mapa alterado: ${activeMap.name} (${activeMap.cols}×${activeMap.rows})!`);
+      }
+
+      document.getElementById('btnMaps').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        openMapModal();
+      });
+      document.getElementById('btnCloseMaps').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        hideMapConfirm();
+        document.getElementById('mapModal').style.display = 'none';
+      });
+      document.getElementById('btnCancelMapSwitch').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        hideMapConfirm();
+        renderMapModal();
+      });
+      document.getElementById('btnConfirmMapSwitch').addEventListener('click', () => {
+        if (!pendingMapId) return;
+        const targetId = pendingMapId;
+        document.getElementById('mapModal').style.display = 'none';
+        applyMapSwitch(targetId);
+      });
+      document.getElementById('btnResetOpenMaps').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        document.getElementById('resetModal').style.display = 'none';
+        openMapModal();
+      });
+
       document.getElementById('btnReset').addEventListener('click', () => {
         AudioSys.playUi('click');
+        syncMapHUD();
         document.getElementById('resetModal').style.display = 'flex';
       });
       document.getElementById('btnCancelReset').addEventListener('click', () => {
@@ -3687,10 +4138,76 @@
       window.addEventListener('keydown', (e) => {
         const tag = document.activeElement && document.activeElement.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        const k = e.key.toLowerCase();
         if (e.key === '0') {
           e.preventDefault();
           AudioSys.playUi('click');
           document.getElementById('resetModal').style.display = 'flex';
+        } else if (e.key >= '1' && e.key <= '8') {
+          e.preventDefault();
+          const idx = Number(e.key) - 1;
+          const tId = TOWER_ORDER[idx];
+          if (tId) {
+            state.selectedTowerType = (state.selectedTowerType === tId) ? null : tId;
+            AudioSys.playUi('select');
+            renderTowerBar();
+            updateInspector();
+          }
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          const btn = document.getElementById('btnPlayPause');
+          if (btn) btn.click();
+        } else if (k === 'enter' || k === 'n') {
+          e.preventDefault();
+          const btn = document.getElementById('btnNextWaveCenter');
+          if (btn) btn.click();
+        } else if (k === 's') {
+          e.preventDefault();
+          const btn = document.getElementById('btnSpeed');
+          if (btn) btn.click();
+        } else if (k === 'm') {
+          e.preventDefault();
+          const btn = document.getElementById('btnSound');
+          if (btn) btn.click();
+        } else if (k === 'v') {
+          e.preventDefault();
+          const btn = document.getElementById('btnSell');
+          if (btn && !btn.disabled && document.getElementById('wrapSell').style.display !== 'none') btn.click();
+        } else if (k === 'a') {
+          e.preventDefault();
+          const btn = document.getElementById('btnAscend');
+          if (btn && !btn.disabled && document.getElementById('wrapAscend').style.display !== 'none') btn.click();
+        } else if (k === 'b' || k === 'c') {
+          e.preventDefault();
+          const btn = document.getElementById('btnBuild');
+          if (btn && !btn.disabled && document.getElementById('wrapBuild').style.display !== 'none') btn.click();
+        } else if (k === 'r') {
+          e.preventDefault();
+          const btn = document.getElementById('btnRanking');
+          if (btn) btn.click();
+        } else if (k === 'p') {
+          e.preventDefault();
+          const btn = document.getElementById('btnMaps');
+          if (btn) btn.click();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          const modals = ['resetModal', 'mapModal', 'rankingModal'];
+          let closed = false;
+          for (const id of modals) {
+            const el = document.getElementById(id);
+            if (el && el.style.display !== 'none') {
+              el.style.display = 'none';
+              closed = true;
+            }
+          }
+          if (!closed && state.selectedTile) {
+            state.selectedTile = null;
+            state.selectedTowerType = null;
+            renderTowerBar();
+            updateInspector();
+          }
         }
       });
 
@@ -3727,8 +4244,10 @@
         setTimeout(() => showToast('Modo teste offline ativo (ranking online desativado até subir)'), 600);
       }
       loadGame();
+      syncMapHUD();
       updateHUD();
       updateInspector();
+      openMapModal();
 
       let last = performance.now();
       let frameCount = 0;
