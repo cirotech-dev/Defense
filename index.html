@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Hex Defense — Tower Defense</title>
+  <title>Hex Defense 2.3 — Tower Defense</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
@@ -56,8 +56,8 @@
     }
 
     .round-btn {
-      width: 32px;
-      height: 32px;
+      width: 44px;
+      height: 44px;
       border-radius: 9999px;
       display: inline-flex;
       align-items: center;
@@ -141,7 +141,7 @@
   <div id="errorBanner"></div>
 
   <!-- HUD Superior Sólido (#10233d), Compacto (cabe em 360px) e Abaixo do botão X (top: 72px) -->
-  <header id="topHud" style="top: 72px; z-index: 30;" class="fixed left-1/2 -translate-x-1/2 flex flex-col gap-1 px-2 py-1.5 rounded-2xl solid-hud w-[98vw] max-w-xl">
+  <header id="topHud" style="top: 72px; z-index: 30;" class="fixed left-1/2 -translate-x-1/2 flex flex-col gap-1.5 px-2.5 py-2 rounded-2xl solid-hud w-[98vw] max-w-xl">
     <!-- Linha 1: Ouro, Vidas, Intactas, Onda -->
     <div class="flex items-center justify-between gap-1 px-1 text-[11px] font-bold">
       <div class="flex items-center gap-1" title="Ouro disponível">
@@ -182,11 +182,11 @@
       </div>
 
       <div class="flex items-center gap-1 min-w-0">
-        <div id="waveBanner" class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-[10px] sm:text-xs whitespace-nowrap truncate pointer-events-none select-none shadow-sm">
-          Próxima onda: 1
+        <div id="waveBanner" class="px-2.5 py-0.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-[10px] sm:text-[11px] leading-tight text-center pointer-events-none select-none shadow-sm">
+          Próxima onda<br>1
         </div>
         <button id="btnNextWaveCenter" type="button" class="round-btn bg-amber-400 hover:bg-amber-300 border-amber-200 text-slate-950 shadow-sm" title="Chamar próxima onda (acumula se estiver em curso)" aria-label="Chamar próxima onda">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
             <path d="M5 6.5l7 5.5-7 5.5v-11zm7 0l7 5.5-7 5.5v-11z"/>
           </svg>
         </button>
@@ -212,52 +212,77 @@
   </header>
 
   <!-- Toast discreto -->
-  <div id="toast" style="top: 152px; z-index: 35;" class="fixed left-1/2 -translate-x-1/2 pointer-events-none opacity-0 transition-opacity duration-300 px-3 py-1 rounded-full bg-[#10233d] border border-amber-300/70 text-amber-200 text-[11px] font-semibold shadow-lg whitespace-nowrap max-w-[92vw] truncate"></div>
+  <div id="toast" style="top: 168px; z-index: 35;" class="fixed left-1/2 -translate-x-1/2 pointer-events-none opacity-0 transition-opacity duration-300 px-3 py-1 rounded-full bg-[#10233d] border border-amber-300/70 text-amber-200 text-[11px] font-semibold shadow-lg whitespace-nowrap max-w-[92vw] truncate"></div>
 
   <!-- Inspetor de Torres (oculto por padrão, ancorado logo acima da barra inferior) -->
-  <aside id="towerInspector" style="display: none; bottom: 84px; z-index: 30;" class="fixed left-1/2 -translate-x-1/2 w-[96vw] max-w-xl rounded-xl inspector-panel px-2.5 py-1.5 flex flex-col gap-1">
+  <aside id="towerInspector" style="display: none; bottom: 84px; z-index: 30;" class="fixed left-1/2 -translate-x-1/2 w-[96vw] max-w-xl rounded-2xl inspector-panel px-3 py-2 flex flex-col gap-1.5">
+    <!-- Linha 1: Nome completo + Badge + Fechar -->
     <div class="flex items-center justify-between gap-2 w-full">
       <div class="flex items-center gap-1.5 flex-nowrap min-w-0">
-        <span id="inspName" class="text-xs font-extrabold text-amber-300 whitespace-nowrap shrink-0">Torre</span>
-        <span id="inspBadge" class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-900/80 text-sky-100 border border-sky-200/30 whitespace-nowrap shrink-0">Nv. 1</span>
-        <span id="inspRole" class="text-[9px] text-sky-100/85 hidden sm:inline truncate min-w-0"></span>
+        <span id="inspName" class="text-[13px] font-extrabold text-amber-300 whitespace-nowrap shrink-0">Torre</span>
+        <span id="inspBadge" class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-900/85 text-sky-100 border border-sky-200/30 whitespace-nowrap shrink-0">Nv. 1</span>
       </div>
-      <button id="btnCloseInspector" type="button" class="w-5 h-5 rounded-md bg-slate-900/80 hover:bg-slate-800 border border-sky-200/30 text-slate-200 text-[10px] font-bold flex items-center justify-center cursor-pointer shrink-0" title="Fechar">
+      <button id="btnCloseInspector" type="button" class="w-6 h-6 rounded-full bg-slate-900/85 hover:bg-slate-800 border border-sky-200/30 text-slate-200 text-[10px] font-bold flex items-center justify-center cursor-pointer shrink-0" title="Fechar">
         ✕
       </button>
     </div>
 
+    <!-- Linha 2: Grid de Atributos (esquerda) + Botões Circulares (direita) -->
     <div class="flex items-center justify-between gap-2 w-full">
-      <div class="min-w-0 flex-1">
-        <div id="inspStats" class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-slate-100 tabular-nums leading-tight"></div>
-        <div class="mt-1 flex flex-col gap-0.5">
+      <div id="inspStats" class="flex-1 min-w-0 grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] gap-x-2 gap-y-0.5 text-[10.5px] text-slate-100 tabular-nums leading-snug"></div>
+
+      <div class="flex items-start gap-2.5 shrink-0">
+        <div id="wrapBuild" class="flex flex-col items-center gap-0.5">
+          <button id="btnBuild" type="button" title="Comprar torre" class="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-700/80 disabled:text-slate-400 disabled:border-slate-600 border border-emerald-200/70 text-slate-950 flex items-center justify-center cursor-pointer shadow-md transition-transform active:scale-95">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
+          </button>
+          <span id="lblBuild" class="text-[9px] font-bold text-emerald-300 leading-none whitespace-nowrap">Comprar</span>
+        </div>
+
+        <div id="wrapAscend" class="flex flex-col items-center gap-0.5" style="display: none;">
+          <button id="btnAscend" type="button" title="Ascender torre" class="w-11 h-11 rounded-full bg-amber-400 hover:bg-amber-300 disabled:bg-slate-700/80 disabled:text-slate-400 disabled:border-slate-600 border border-amber-100/80 text-slate-950 flex items-center justify-center cursor-pointer shadow-md transition-transform active:scale-95">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/>
+            </svg>
+          </button>
+          <span id="lblAscend" class="text-[9px] font-bold text-amber-300 leading-none whitespace-nowrap">Ascender</span>
+        </div>
+
+        <div id="wrapSell" class="flex flex-col items-center gap-0.5">
+          <button id="btnSell" type="button" title="Vender torre" class="w-11 h-11 rounded-full bg-rose-500 hover:bg-rose-400 disabled:bg-slate-700/80 disabled:text-slate-400 disabled:border-slate-600 border border-rose-200/70 text-white flex items-center justify-center cursor-pointer shadow-md transition-transform active:scale-95">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="2" x2="12" y2="22"/>
+              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            </svg>
+          </button>
+          <span id="lblSell" class="text-[9px] font-bold text-rose-300 leading-none whitespace-nowrap">Vender</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Linha 3: Estilo fixo em 1 linha + XP Bar (esquerda) + Prioridade (direita) -->
+    <div class="flex items-end justify-between gap-2 w-full">
+      <div class="flex-1 min-w-0 flex flex-col gap-1">
+        <div class="text-[10px] text-sky-100/90 truncate whitespace-nowrap leading-none">
+          Estilo: <b id="inspRole" class="text-slate-100 font-semibold">—</b>
+        </div>
+        <div class="flex flex-col gap-0.5">
           <span id="inspXpText" class="text-[9px] text-sky-100/90 tabular-nums whitespace-nowrap leading-none">XP 0/0</span>
-          <div class="w-full h-1.5 rounded-full bg-slate-900/85 overflow-hidden">
+          <div class="w-full h-1.5 rounded-full bg-slate-900/90 overflow-hidden">
             <div id="inspXpBar" class="h-full bg-gradient-to-r from-sky-300 to-amber-300 transition-all duration-200" style="width: 0%"></div>
           </div>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
-        <select id="inspPriority" class="px-1.5 py-1 rounded-lg bg-slate-900/90 border border-sky-200/35 text-[10px] text-slate-100 focus:outline-none focus:border-amber-300">
-          <option value="first">Primeiro</option>
-          <option value="last">Último</option>
-          <option value="strongest">Mais Forte</option>
-          <option value="closest">Mais Próximo</option>
-        </select>
-
-        <div class="flex flex-col gap-1">
-          <button id="btnBuild" type="button" class="px-2.5 py-1 rounded-md bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-[10px] cursor-pointer whitespace-nowrap leading-none">
-            CONSTRUIR
-          </button>
-          <button id="btnAscend" type="button" style="display:none;" class="px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-[10px] cursor-pointer leading-tight text-center">
-            Ascensão
-          </button>
-          <button id="btnSell" type="button" class="px-2.5 py-1 rounded-md bg-rose-500 hover:bg-rose-400 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-[10px] cursor-pointer whitespace-nowrap leading-none">
-            VENDER
-          </button>
-        </div>
-      </div>
+      <select id="inspPriority" class="shrink-0 w-[98px] px-2 py-1 rounded-lg bg-slate-900/90 border border-sky-200/35 text-[10px] text-slate-100 focus:outline-none focus:border-amber-300">
+        <option value="first">Primeiro</option>
+        <option value="last">Último</option>
+        <option value="strongest">Mais Forte</option>
+        <option value="closest">Mais Próximo</option>
+      </select>
     </div>
   </aside>
 
@@ -365,6 +390,7 @@
       const STREAK_GOAL = 10;
 
       const TIME_SCALE = 1.0; // Ritmo base 1.0 para manter DPS/cadência alinhados
+      const REF_HEX_R = 6.8; // Referência mobile portrait (~390–412px, splineTotalLen ≈ 747 px) — ritmo original da v2.2 em todas as telas
       const ASCENSION_1_COST = 1200;
       const ASCENSION_2_COST = 7500;
       const ASCENSION_2_MULT = 2.5;
@@ -446,9 +472,9 @@
           name: 'Repetidora',
           role: 'Tiro Rápido',
           cost: 75,
-          damage: 20,
+          damage: 15,
           rangeHex: 12.5,
-          fireRate: 4.5,
+          fireRate: 5,
           color: '#d4c089',
           accent: '#f0e6cc',
           style: 'fast',
@@ -461,9 +487,9 @@
           name: 'Balista Pesada',
           role: 'Tiro Forte',
           cost: 80,
-          damage: 160,
+          damage: 150,
           rangeHex: 17.5,
-          fireRate: 0.4,
+          fireRate: 0.45,
           color: '#c46b84',
           accent: '#ebd0d8',
           style: 'heavy',
@@ -489,7 +515,7 @@
         pyro: {
           id: 'pyro',
           name: 'Piromante',
-          role: 'Fogo (AoE Finito)',
+          role: 'Fogo (Dano em Área)',
           cost: 90,
           damage: 0.275,
           rangeHex: 6.0,
@@ -506,9 +532,9 @@
           name: 'Tempestuosa',
           role: 'Trovão em Cadeia',
           cost: 90,
-          damage: 100,
+          damage: 90,
           rangeHex: 9.0,
-          fireRate: 0.6,
+          fireRate: 0.64,
           color: '#facc15',
           accent: '#fef9c3',
           style: 'elemental',
@@ -536,7 +562,7 @@
           name: 'Demolidora',
           role: 'Foguete AoE • -25% Arm.',
           cost: 1000,
-          damage: 500,
+          damage: 450,
           rangeHex: 15.0,
           fireRate: 0.2,
           color: '#ff4500',
@@ -559,7 +585,8 @@
         { id: 'carapace', name: 'Couraça Férrea', hp: 220,  speed: 20.0,  reward: 14,  armor: 0.50, radius: 11.5, color: '#e2e8f0', xpMult: 1.98, dodge: 0 },
         { id: 'titan',    name: 'Titã Arcano',    hp: 300,  speed: 25.0,  reward: 18,  armor: 0.25, radius: 18.0, color: 'rgba(125, 211, 252, 0.78)', regen: 4, xpMult: 2.42, dodge: 0 },
         { id: 'boss',     name: 'Soberano Aegis', hp: 2500, speed: 18.0,  reward: 100, armor: 0.30, radius: 25,   color: '#f59e0b', isBoss: true, regen: 9, xpMult: 5.00, dodge: 0 },
-        { id: 'boss_haste', name: 'Soberano Veloz', hp: 2500, speed: 25.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, regen: 9, xpMult: 5.50, dodge: 0 }
+        { id: 'boss_haste', name: 'Soberano Veloz', hp: 1600, speed: 25.0, reward: 100, armor: 0.30, radius: 25, color: '#ef4444', isBoss: true, elemImmune: true, hasHaste: true, healMin: 0.25, healMax: 0.40, regen: 9, xpMult: 5.50, dodge: 0 },
+        { id: 'boss_supreme', name: 'Soberano Supremo', hp: 1600, speed: 25.0, reward: 100, armor: 0.30, radius: 25, color: '#dc143c', isBoss: true, elemImmune: true, hasHaste: true, canDestroyTower: true, healMin: 0.25, healMax: 0.40, regen: 9, xpMult: 6.50, dodge: 0 }
       ];
 
       const AudioSys = {
@@ -677,8 +704,8 @@
 
               const ng = c.createGain();
               ng.gain.setValueAtTime(0.0005, now);
-              ng.gain.linearRampToValueAtTime(0.095, now + 0.16);
-              ng.gain.setValueAtTime(0.088, now + 0.34);
+              ng.gain.linearRampToValueAtTime(0.095, now + 0.08);
+              ng.gain.linearRampToValueAtTime(0.088, now + 0.18);
               ng.gain.exponentialRampToValueAtTime(0.0005, now + dur);
 
               noise.connect(hp);
@@ -1295,7 +1322,7 @@
       // ESTATÍSTICAS, ASCENSÃO BLINDADA & XP
       // ============================================================
       function xpForNext(level) {
-        return Math.round(1250 * Math.pow(1.33, level - 1));
+        return Math.round(500 + 1500 * Math.pow(1.275, level - 1));
       }
 
       function getAscensionMultipliers(towerState, statKey) {
@@ -1372,7 +1399,12 @@
           + (ascState.asc2 ? 1 : 0)
           + (ascState.asc3 ? 1 : 0)
           + (ascState.ascFinal ? 1 : 0);
-        const slowAscMult = Math.pow(1.5, ascCount);
+        const slowCap = ascState.ascFinal ? 0.975
+          : (ascState.asc3 ? 0.925
+          : (ascState.asc2 ? 0.875
+          : (ascState.asc1 ? 0.825 : 0.75)));
+        const slowBase = 0.25 + ascCount * 0.05;
+        const slowGain = 0.05 + ascCount * 0.005;
         const freezeDurationMult = Math.pow(1.5, ascCount);
         const freezeAoEMult = Math.pow(1.25, ascCount);
 
@@ -1389,7 +1421,7 @@
           burnDps: 25 * (def.id === 'pyro' ? Math.pow(1.08, level - 1) : levelMult) * dmgAsc,
           burnDuration: 1.0 + ascCount * 1.0,
           poisonDps: 12.5 * Math.pow(1.07, level - 1) * dmgAsc,
-          slowFactor: Math.min(ascState.ascFinal ? 0.999 : 0.98, (0.20 + (level - 1) * 0.025) * slowAscMult),
+          slowFactor: Math.min(slowCap, slowBase + (level - 1) * slowGain),
           freezeDuration: baseFreezeDuration * freezeDurationMult,
           freezeAoEMult,
           blastRadius: layout.hexR * 2.5 * Math.pow(1.05, level - 1),
@@ -1472,9 +1504,17 @@
           t.totalInvested += cost1;
           AudioSys.playLevelUp();
           spawnFloat(t.x, t.y - 18, 'ASCENSÃO ×3!', '#fde047');
-          showToast(t.type === 'ballista'
-            ? `${t.def.name}: Ascensão aplicada (×3; cadência ×1,1).`
-            : `${t.def.name}: Ascensão aplicada (×3, exceto Ponto Fraco; Gelo 2× duração e AoE).`);
+          const asc1Msgs = {
+            ballista:  `${t.def.name}: Ascensão aplicada (dano ×3; área ×1,5; cadência ×1,1).`,
+            breaker:   `${t.def.name}: Ascensão aplicada (dano ×3; área ×1,5; cadência ×1,1).`,
+            repeater:  `${t.def.name}: Ascensão aplicada (dano ×1,1; área ×1,5; cadência ×3).`,
+            cryo:      `${t.def.name}: Ascensão aplicada (dano ×1,0; cadência ×1,5; área/AoE ×1,25; duração ×1,5).`,
+            voltaic:   `${t.def.name}: Ascensão aplicada (dano ×3; cadência ×1,5; área ×1,0).`,
+            pyro:      `${t.def.name}: Ascensão aplicada (dano e cadência ×3; área ×1,0).`,
+            alchemist: `${t.def.name}: Ascensão aplicada (dano e cadência ×3; área ×1,0).`,
+            sentinel:  `${t.def.name}: Ascensão aplicada (dano e cadência ×3; área ×1,5).`
+          };
+          showToast(asc1Msgs[t.type] || `${t.def.name}: Ascensão aplicada!`);
         } else if (!t.asc2) {
           const cost2 = getAscensionCost(t, 2);
           if (state.gold < cost2) { showToast('Ouro insuficiente para Ascensão 2!'); return; }
@@ -1555,6 +1595,16 @@
           showToast(wasActive ? `🔥 Onda 33 acumulada! BOSS Surpresa!` : `⚠️ Onda 33: BOSS Surpresa!`);
           if (wasActive) spawnEnemy('boss_haste', 0.015);
           else state.spawnQueue = state.spawnQueue.concat(['boss_haste']);
+          state.spawnTimer = wasActive ? 0.06 : 0.2;
+          updateHUD();
+          return;
+        }
+
+        // Onda 66: Boss Supremo (composição do Boss 33 + destruir torre aleatória)
+        if (w === 66) {
+          showToast(wasActive ? `🔥 Onda 66 acumulada! BOSS SUPREMO!` : `⚠️ Onda 66: BOSS SUPREMO!`);
+          if (wasActive) spawnEnemy('boss_supreme', 0.015);
+          else state.spawnQueue = state.spawnQueue.concat(['boss_supreme']);
           state.spawnTimer = wasActive ? 0.06 : 0.2;
           updateHUD();
           return;
@@ -1757,11 +1807,14 @@
           speed: arch.speed * spdScale,
           baseSpeed: arch.speed * spdScale,
           elemImmune: !!arch.elemImmune,
+          baseElemImmune: !!arch.elemImmune,
+          tempElemImmuneTimer: 0,
+          tempHasteTimer: 0,
           fireImmune: !!arch.fireImmune,
           poisonImmune: !!arch.poisonImmune,
           hasHaste: !!arch.hasHaste,
           hasteLevel: 0,
-          reward: arch.isBoss ? Math.round(arch.reward * w * 0.75) : Math.max(2, Math.round((arch.reward + (arch.id === 'titan' ? Math.floor(w * 2.0) + 35 : Math.floor(w * 0.6))) * 0.75)),
+          reward: arch.isBoss ? Math.round(arch.reward * w * 0.75) : Math.max(2, Math.round((arch.reward + (arch.id === 'titan' ? Math.floor(w * 2.5) + 35 : Math.floor(w * 0.75))) * 0.75)),
           armor: arch.id === 'phantom' ? 0 : Math.min(0.75, arch.armor + armorBoost),
           dodge: Number(arch.dodge) || 0,
           missTextCd: 0,
@@ -1769,7 +1822,12 @@
           waitSlot: -1,
           radius: arch.radius, color: arch.color,
           isBoss: !!arch.isBoss,
-          bossHealsLeft: arch.isBoss ? Math.max(1, Math.floor(w / 10)) : 0,
+          canDestroyTower: !!arch.canDestroyTower,
+          destroyTowerCooldown: 0,
+          destroyTowerState: null,
+          bossHealsLeft: arch.isBoss
+            ? (typeof arch.maxHeals === 'number' ? arch.maxHeals : Math.max(1, Math.floor(w / 10)))
+            : 0,
           phantomHealTimer: arch.id === 'phantom' ? (1.5 + Math.random() * 2.0) : 0,
           healPulse: 0,
           regen: (arch.regen || 0) * (1 + w * 0.1),
@@ -1906,7 +1964,13 @@
           z.life -= simDt;
           if (z.life <= 0) { state.fireZones.splice(i, 1); continue; }
           for (const e of state.enemies) {
-            if (e.hp > 0 && !(e.fireImmune && z.tower && z.tower.type === 'pyro') && Math.hypot(e.x - z.x, e.y - z.y) <= z.radius) {
+            if (
+              e.hp > 0 &&
+              !e.waitingAtCore &&
+              z.dps > 0 &&
+              !((e.elemImmune || e.fireImmune) && z.tower && z.tower.type === 'pyro') &&
+              Math.hypot(e.x - z.x, e.y - z.y) <= z.radius
+            ) {
               damageEnemy(e, z.dps * simDt, z.tower, false, false);
             }
           }
@@ -1949,19 +2013,31 @@
             if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
           }
           if (e.healPulse > 0) e.healPulse = Math.max(0, e.healPulse - simDt);
-          if (e.isBoss && e.bossHealsLeft > 0 && e.hp > 0 && e.hp < e.maxHp * 0.33) {
+          if (e.tempElemImmuneTimer > 0) {
+            e.tempElemImmuneTimer = Math.max(0, e.tempElemImmuneTimer - simDt);
+            if (e.tempElemImmuneTimer <= 0) e.elemImmune = !!e.baseElemImmune;
+          }
+          if (e.tempHasteTimer > 0) {
+            e.tempHasteTimer = Math.max(0, e.tempHasteTimer - simDt);
+          }
+          if (e.isBoss && e.bossHealsLeft > 0 && e.hp > 0 && e.hp < e.maxHp * 0.35) {
             e.bossHealsLeft -= 1;
-            const frac = (1 / 3) + Math.random() * (1 / 3);
+            const hMin = (e.arch && typeof e.arch.healMin === 'number') ? e.arch.healMin : 0.40;
+            const hMax = (e.arch && typeof e.arch.healMax === 'number') ? e.arch.healMax : (2 / 3);
+            const frac = hMin + Math.random() * (hMax - hMin);
             const healAmount = Math.round(e.maxHp * frac);
             e.hp = Math.min(e.maxHp, e.hp + healAmount);
-            // Limpa os 4 efeitos elementais (podem ser reaplicados após a cura)
+            // Limpa os 4 efeitos elementais e concede 1s de imunidade elemental + 1s de haste (2x)
             e.freezeTimer = 0; e.slowFactor = 0; e.freezeSource = null;
             e.stunTimer = 0; e.stunSource = null;
             e.burnTimer = 0; e.burnDps = 0; e.burnSource = null;
             e.poisonDps = 0; e.poisonSource = null;
+            e.tempElemImmuneTimer = Math.max(e.tempElemImmuneTimer || 0, 1.0);
+            e.elemImmune = true;
+            e.tempHasteTimer = Math.max(e.tempHasteTimer || 0, 1.0);
             e.healPulse = 0.9;
             AudioSys.playHeal();
-            spawnFloat(e.x, e.y - e.radius - 14, 'CURA', '#4ade80');
+            spawnFloat(e.x, e.y - e.radius - 14, 'CURA • IMUNE + HASTE', '#4ade80');
             for (let k = 0; k < 18; k++) {
               const a = (Math.PI * 2 * k) / 18;
               const spd = 40 + Math.random() * 65;
@@ -1990,20 +2066,102 @@
             }
           }
           if (e.hasHaste && e.hp > 0) {
+            const m1 = (e.arch && typeof e.arch.hasteMult1 === 'number') ? e.arch.hasteMult1 : 2;
+            const m2 = (e.arch && typeof e.arch.hasteMult2 === 'number') ? e.arch.hasteMult2 : 4;
             if (e.hasteLevel < 2 && e.hp < e.maxHp * 0.25) {
               e.hasteLevel = 2;
-              e.speed = e.baseSpeed * 4;
-              spawnFloat(e.x, e.y - e.radius - 14, 'HASTE ×2!', '#ff3b30');
+              e.speed = e.baseSpeed * m2;
+              spawnFloat(e.x, e.y - e.radius - 14, `HASTE ×${String(m2).replace('.', ',')}!`, '#ff3b30');
             } else if (e.hasteLevel < 1 && e.hp < e.maxHp * 0.5) {
               e.hasteLevel = 1;
-              e.speed = e.baseSpeed * 2;
-              spawnFloat(e.x, e.y - e.radius - 14, 'HASTE!', '#ef4444');
+              e.speed = e.baseSpeed * m1;
+              spawnFloat(e.x, e.y - e.radius - 14, `HASTE ×${String(m1).replace('.', ',')}!`, '#ef4444');
             }
           }
           if (e.regen > 0 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.regen * simDt);
 
-          const mult = e.stunTimer > 0 ? 0 : (e.freezeTimer > 0 ? (1 - e.slowFactor) : 1);
-          e.progress += (e.speed * mult * simDt) / layout.splineTotalLen;
+          // Habilidade Boss Supremo: parar no ponto mais próximo de uma torre aleatória e destruí-la em 5s
+          let isDestroyingTower = false;
+          if (e.canDestroyTower && e.hp > 0) {
+            if (!e.destroyTowerState && e.destroyTowerCooldown > 0) {
+              e.destroyTowerCooldown = Math.max(0, e.destroyTowerCooldown - simDt);
+            }
+            if (!e.destroyTowerState && e.destroyTowerCooldown <= 0 && state.towers.length > 0 && layout.splineSamples && layout.splineSamples.length > 1) {
+              const targetTower = state.towers[Math.floor(Math.random() * state.towers.length)];
+              let bestIdx = 0;
+              let bestDistSq = Infinity;
+              const pts = layout.splineSamples;
+              for (let s = 0; s < pts.length; s++) {
+                const dx = pts[s].x - targetTower.x;
+                const dy = pts[s].y - targetTower.y;
+                const d2 = dx * dx + dy * dy;
+                if (d2 < bestDistSq) {
+                  bestDistSq = d2;
+                  bestIdx = s;
+                }
+              }
+              const targetProgress = Math.max(0.05, Math.min(0.92, bestIdx / (pts.length - 1)));
+              e.destroyTowerState = { tower: targetTower, targetProgress, active: false, timer: 5.0, lastTick: 6 };
+            }
+
+            if (e.destroyTowerState) {
+              const ds = e.destroyTowerState;
+              if (!state.towers.includes(ds.tower)) {
+                e.destroyTowerState = null;
+              } else {
+                if (!ds.active && e.progress >= ds.targetProgress) {
+                  ds.active = true;
+                  ds.timer = 5.0;
+                  ds.lastTick = 6;
+                  showToast('🔥 BOSS SUPREMO travou uma torre! 5s para destruí-la!');
+                }
+                if (ds.active) {
+                  isDestroyingTower = true;
+                  ds.timer -= simDt;
+                  const tick = Math.max(1, Math.ceil(ds.timer));
+                  if (tick < ds.lastTick && ds.timer > 0) {
+                    ds.lastTick = tick;
+                    spawnFloat(ds.tower.x, ds.tower.y - 26, `${tick}`, '#ff3b30');
+                  }
+                  if (ds.timer <= 0) {
+                    const doomed = ds.tower;
+                    state.towers = state.towers.filter((x) => x !== doomed);
+                    if (state.selectedTile && state.selectedTile.col === doomed.col && state.selectedTile.row === doomed.row) {
+                      state.selectedTile = null;
+                    }
+                    AudioSys.playExplosion();
+                    spawnFloat(doomed.x, doomed.y - 18, 'DESTRUÍDA!', '#ef4444');
+                    for (let k = 0; k < 28; k++) {
+                      const a = Math.random() * Math.PI * 2;
+                      const spd = 40 + Math.random() * 140;
+                      state.particles.push({
+                        x: doomed.x, y: doomed.y,
+                        vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+                        life: 0.5 + Math.random() * 0.4, maxLife: 0.9,
+                        color: k % 2 === 0 ? '#dc143c' : '#f97316',
+                        size: 2.5 + Math.random() * 3.5
+                      });
+                    }
+                    showToast('💥 Uma torre foi destruída para sempre pelo Boss Supremo!');
+                    e.destroyTowerCooldown = 12.0;
+                    e.destroyTowerState = null;
+                    saveGame();
+                    renderTowerBar();
+                    updateHUD();
+                    updateInspector();
+                  }
+                }
+              }
+            }
+          }
+
+          if (!isDestroyingTower) {
+            const mult = e.stunTimer > 0 ? 0 : (e.freezeTimer > 0 ? (1 - e.slowFactor) : 1);
+            const hasteMult = e.tempHasteTimer > 0 ? 2 : 1;
+            const effSpeed = e.speed * hasteMult;
+            const resScale = layout.hexR / REF_HEX_R;
+            e.progress += (effSpeed * resScale * mult * simDt) / layout.splineTotalLen;
+          }
 
           if (e.progress >= 1) {
             const isIntactPhantom = e.arch && e.arch.id === 'phantom' && e.hp >= e.maxHp - 0.001;
@@ -2135,7 +2293,7 @@
           if (!p.target || p.target.hp <= 0) { state.projectiles.splice(i, 1); continue; }
           const dx = p.target.x - p.x, dy = p.target.y - p.y;
           const d = Math.hypot(dx, dy);
-          const step = p.speed * simDt;
+          const step = p.speed * (layout.hexR / REF_HEX_R) * simDt;
           if (d <= step + p.target.radius) {
             applyImpact(p, p.target);
             state.projectiles.splice(i, 1);
@@ -2179,7 +2337,7 @@
           const firstWaveOfBundle = state.wave - wavesCleared + 1;
           let bonus = 0;
           for (let wIdx = firstWaveOfBundle; wIdx <= state.wave; wIdx++) {
-            bonus += Math.round((50 + wIdx * 5) * 0.70);
+            bonus += Math.round(100 + (wIdx * 20) * ((wIdx - 1) * 0.25));
           }
           state.waveActive = false;
           state.stackedWaves = 0;
@@ -2553,6 +2711,42 @@
               fg.addColorStop(1, '#dc2626');
               ctx.fillStyle = fg;
               ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+            } else if (archId === 'boss_supreme') {
+              const cg = ctx.createRadialGradient(e.x - e.radius * 0.25, e.y - e.radius * 0.25, e.radius * 0.15, e.x, e.y, e.radius);
+              cg.addColorStop(0, '#ff1e56');
+              cg.addColorStop(0.55, '#dc143c');
+              cg.addColorStop(1, '#7f1d1d');
+              ctx.fillStyle = cg;
+              ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
+
+              // 2 chifrinhos cor de fogo
+              const drawHorn = (dir) => {
+                ctx.save();
+                ctx.beginPath();
+                const bx1 = e.x + dir * e.radius * 0.32;
+                const bx2 = e.x + dir * e.radius * 0.68;
+                const by = e.y - e.radius * 0.68;
+                const tx = e.x + dir * e.radius * 0.88;
+                const ty = e.y - e.radius * 1.48;
+                const cx = e.x + dir * e.radius * 0.35;
+                const cy = e.y - e.radius * 1.18;
+                ctx.moveTo(bx1, by);
+                ctx.quadraticCurveTo(cx, cy, tx, ty);
+                ctx.quadraticCurveTo(bx2 + dir * e.radius * 0.16, by - e.radius * 0.35, bx2, by + e.radius * 0.1);
+                ctx.closePath();
+                const hg = ctx.createLinearGradient(e.x + dir * e.radius * 0.5, by, tx, ty);
+                hg.addColorStop(0, '#dc2626');
+                hg.addColorStop(0.5, '#f97316');
+                hg.addColorStop(1, '#fef08a');
+                ctx.fillStyle = hg;
+                ctx.fill();
+                ctx.lineWidth = 1.4;
+                ctx.strokeStyle = '#7f1d1d';
+                ctx.stroke();
+                ctx.restore();
+              };
+              drawHorn(-1);
+              drawHorn(1);
             } else {
               ctx.fillStyle = baseColor;
               ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2); ctx.fill();
@@ -2846,9 +3040,21 @@
               ctx.strokeRect(-e.radius * 0.42, -e.radius * 0.56, e.radius * 0.84, e.radius * 0.42);
               ctx.restore();
             }
+
+            // Olhinhos parecidos com os do Ghost nos mobs que ainda não têm
+            if (archId !== 'brute' && archId !== 'carapace') {
+              ctx.save();
+              ctx.globalAlpha = 0.9;
+              ctx.fillStyle = '#1e1b2e';
+              ctx.beginPath();
+              ctx.ellipse(e.x - e.radius * 0.3, e.y - e.radius * 0.14, e.radius * 0.15, e.radius * 0.22, 0, 0, Math.PI * 2);
+              ctx.ellipse(e.x + e.radius * 0.3, e.y - e.radius * 0.14, e.radius * 0.15, e.radius * 0.22, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
           }
 
-          if (e.hasHaste && e.hasteLevel >= 1) {
+          if ((e.hasHaste && e.hasteLevel >= 1) || e.tempHasteTimer > 0) {
             ctx.save();
             const isMaxHaste = e.hasteLevel >= 2;
             const auraR = e.radius + (isMaxHaste ? 14 : 9);
@@ -2901,6 +3107,58 @@
           ctx.fillStyle = ratio > 0.5 ? '#4ade80' : (ratio > 0.25 ? '#facc15' : '#f87171');
           ctx.fillRect(e.x - bw * 0.5, e.y - e.radius - 9, bw * ratio, 4);
           ctx.restore();
+        }
+
+        // Feixe e contagem regressiva do Boss Supremo destruindo torre
+        for (const e of state.enemies) {
+          if (e.destroyTowerState && e.destroyTowerState.active && e.destroyTowerState.tower) {
+            const ds = e.destroyTowerState;
+            const t = ds.tower;
+            const secs = Math.max(1, Math.ceil(ds.timer));
+            const pulse = 0.65 + 0.35 * Math.sin(timeSec * 14);
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 45, 45, ${pulse})`;
+            ctx.lineWidth = 4;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(e.x, e.y);
+            ctx.lineTo(t.x, t.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.strokeStyle = `rgba(249, 115, 22, ${pulse})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, 24 + pulse * 6, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Texto da contagem na tela (topo central, responsivo e abaixo do HUD)
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+            const bw = Math.min(390, Math.max(240, layout.width - 24));
+            const bh = 38;
+            const bx = (layout.width - bw) / 2;
+            const hudEl = document.getElementById('topHud');
+            const hudRect = hudEl ? hudEl.getBoundingClientRect() : null;
+            const by = (hudRect && hudRect.bottom > 0) ? Math.round(hudRect.bottom + 8) : 18;
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.strokeStyle = '#dc143c';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(bx, by, bw, bh);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = `bold ${bw < 320 ? 13 : 15}px system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`🔥 DESTRUINDO TORRE EM ${secs}...`, bx + bw / 2, by + bh / 2);
+
+            // Número grande sobre a torre alvo
+            ctx.font = 'bold 30px system-ui, sans-serif';
+            ctx.fillStyle = '#ff3b30';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 4;
+            ctx.strokeText(`${secs}`, t.x, t.y - 34);
+            ctx.fillText(`${secs}`, t.x, t.y - 34);
+            ctx.restore();
+          }
         }
 
         for (const arc of state.lightningArcs) {
@@ -3021,11 +3279,11 @@
         if (!state.waveActive || state.paused) {
           btn.classList.remove('is-playing');
           btn.title = !state.waveActive ? `Iniciar Onda ${state.wave + 1}` : 'Retomar onda';
-          btn.innerHTML = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>';
+          btn.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>';
         } else {
           btn.classList.add('is-playing');
           btn.title = 'Pausar onda';
-          btn.innerHTML = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+          btn.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
         }
       }
 
@@ -3034,7 +3292,7 @@
         if (!btn) return;
         btn.classList.toggle('is-fast', state.speed > 1);
         btn.title = `Velocidade: ${state.speed}x`;
-        btn.innerHTML = `<span class="text-[10px] font-black leading-none">${state.speed}x</span>`;
+        btn.innerHTML = `<span class="text-xs font-black leading-none">${state.speed}x</span>`;
       }
 
       let lastHudGold = null;
@@ -3059,7 +3317,7 @@
         const banner = document.getElementById('waveBanner');
         if (state.gameOver) banner.textContent = 'Fim de Jogo';
         else if (state.waveActive) banner.textContent = state.paused ? `Onda ${state.wave} ⏸` : `Onda ${state.wave}`;
-        else banner.textContent = `Próxima onda: ${state.wave + 1}`;
+        else banner.innerHTML = `Próxima onda<br>${state.wave + 1}`;
 
         syncPlayButton();
         syncSpeedButton();
@@ -3084,6 +3342,20 @@
         }
       }
 
+      function formatCompact(n) {
+        const val = Math.max(0, Math.floor(Number(n) || 0));
+        if (val < 10000) return String(val);
+        if (val < 100000) {
+          const v = Math.floor((val / 1000) * 10) / 10;
+          return v.toFixed(1).replace(/\.0$/, '').replace('.', ',') + 'k';
+        }
+        if (val < 1000000) {
+          return Math.floor(val / 1000) + 'k';
+        }
+        const m = Math.floor((val / 1000000) * 10) / 10;
+        return m.toFixed(1).replace(/\.0$/, '').replace('.', ',') + 'm';
+      }
+
       function updateInspector() {
         const insp = document.getElementById('towerInspector');
         const tile = state.selectedTile;
@@ -3094,76 +3366,99 @@
         if (!existing && !canBuild) { insp.style.display = 'none'; return; }
 
         insp.style.display = 'flex';
+        const wrapBuild = document.getElementById('wrapBuild');
+        const wrapAsc = document.getElementById('wrapAscend');
         const btnBuild = document.getElementById('btnBuild');
         const btnAsc = document.getElementById('btnAscend');
         const btnSell = document.getElementById('btnSell');
+        const lblBuild = document.getElementById('lblBuild');
+        const lblAsc = document.getElementById('lblAscend');
+        const lblSell = document.getElementById('lblSell');
         const prio = document.getElementById('inspPriority');
 
         if (existing) {
           const st = getTowerStats(existing);
           const need = xpForNext(existing.level);
-          const ascTag = existing.ascFinal ? ` • ${FINAL_ASCENSION_LABEL}` : (existing.asc3 ? ' • Ascensão 3' : (existing.asc2 ? ' • Ascensão 2' : (existing.asc1 ? ' • Ascensão' : '')));
+          const ascTag = existing.ascFinal ? ` • ${FINAL_ASCENSION_LABEL}` : (existing.asc3 ? ' • Asc. 3' : (existing.asc2 ? ' • Asc. 2' : (existing.asc1 ? ' • Ascensão' : '')));
+          const dmgStr = existing.def.element === 'poison' ? `${st.damage.toFixed(1)} (Ven∞)` : st.damage.toFixed(1);
           document.getElementById('inspName').textContent = existing.def.name;
           document.getElementById('inspBadge').textContent = `Nv. ${existing.level}${ascTag}`;
           document.getElementById('inspRole').textContent = existing.def.role;
           document.getElementById('inspStats').innerHTML = `
-            <span>Dano: <b>${existing.def.element === 'poison' ? `${st.damage.toFixed(1)} (Ven∞)` : st.damage.toFixed(1)}</b></span>
-            <span>Área: <b>${Math.round(st.range)}</b></span>
-            <span>Cad.: <b>${st.fireRate.toFixed(2)}/s</b></span>
-            <span>Hits/Kills: <b>${existing.hits}/${existing.kills}</b></span>
+            <span class="whitespace-nowrap truncate">Dano: <b>${dmgStr}</b></span>
+            <span class="whitespace-nowrap truncate">Área: <b>${Math.round(st.range)}</b></span>
+            <span class="whitespace-nowrap truncate">Cad.: <b>${st.fireRate.toFixed(2)}/s</b></span>
+            <span class="whitespace-nowrap truncate">Hits/Kills: <b>${formatCompact(existing.hits)}/${formatCompact(existing.kills)}</b></span>
           `;
-          document.getElementById('inspXpBar').style.width = `${Math.min(100, (existing.xp / need) * 100)}%`;
-          document.getElementById('inspXpText').textContent = `XP ${Math.floor(existing.xp)}/${need}`;
+          const pct = Math.min(100, (existing.xp / need) * 100);
+          document.getElementById('inspXpBar').style.width = `${pct}%`;
+          document.getElementById('inspXpText').textContent = `XP ${Math.floor(existing.xp)}/${need} (${Math.floor(pct)}%)`;
           prio.value = existing.priority;
           prio.disabled = false;
 
-          btnBuild.style.display = 'none';
+          wrapBuild.style.display = 'none';
           if (!existing.asc1) {
             const cost1 = getAscensionCost(existing, 1);
-            btnAsc.style.display = 'inline-block';
-            btnAsc.textContent = `Ascensão (${cost1.toLocaleString('pt-BR')}g)`;
+            wrapAsc.style.display = 'flex';
             btnAsc.disabled = state.gold < cost1;
+            btnAsc.title = `Ascensão (${cost1.toLocaleString('pt-BR')}g)`;
+            lblAsc.textContent = `${formatCompact(cost1)}g`;
+            lblAsc.className = `text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${btnAsc.disabled ? 'text-slate-400' : 'text-amber-300'}`;
           } else if (!existing.asc2) {
             const cost2 = getAscensionCost(existing, 2);
-            btnAsc.style.display = 'inline-block';
-            btnAsc.textContent = `Ascensão 2 (${cost2.toLocaleString('pt-BR')}g)`;
+            wrapAsc.style.display = 'flex';
             btnAsc.disabled = state.gold < cost2;
+            btnAsc.title = `Ascensão 2 (${cost2.toLocaleString('pt-BR')}g)`;
+            lblAsc.textContent = `${formatCompact(cost2)}g`;
+            lblAsc.className = `text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${btnAsc.disabled ? 'text-slate-400' : 'text-amber-300'}`;
           } else if (!existing.asc3) {
-            btnAsc.style.display = 'inline-block';
-            btnAsc.textContent = `Ascensão 3 (${ASCENSION_3_COST.toLocaleString('pt-BR')}g)`;
+            wrapAsc.style.display = 'flex';
             btnAsc.disabled = state.gold < ASCENSION_3_COST;
+            btnAsc.title = `Ascensão 3 (${ASCENSION_3_COST.toLocaleString('pt-BR')}g)`;
+            lblAsc.textContent = `${formatCompact(ASCENSION_3_COST)}g`;
+            lblAsc.className = `text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${btnAsc.disabled ? 'text-slate-400' : 'text-amber-300'}`;
           } else if (!existing.ascFinal) {
-            btnAsc.style.display = 'inline-block';
-            btnAsc.innerHTML = `${FINAL_ASCENSION_LABEL}<br>(${FINAL_ASCENSION_COST.toLocaleString('pt-BR')}g)`;
+            wrapAsc.style.display = 'flex';
             btnAsc.disabled = state.gold < FINAL_ASCENSION_COST;
+            btnAsc.title = `${FINAL_ASCENSION_LABEL} (${FINAL_ASCENSION_COST.toLocaleString('pt-BR')}g)`;
+            lblAsc.textContent = `${formatCompact(FINAL_ASCENSION_COST)}g`;
+            lblAsc.className = `text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${btnAsc.disabled ? 'text-slate-400' : 'text-amber-300'}`;
           } else {
-            btnAsc.style.display = 'none';
+            wrapAsc.style.display = 'none';
           }
 
+          const sellRefund = Math.round(existing.totalInvested * 0.72);
           btnSell.disabled = false;
-          btnSell.textContent = `VENDER (+${Math.round(existing.totalInvested * 0.72)}g)`;
+          btnSell.title = `Vender (+${sellRefund}g)`;
+          lblSell.textContent = `+${formatCompact(sellRefund)}g`;
+          lblSell.className = 'text-[9px] font-bold tabular-nums text-rose-300 leading-none whitespace-nowrap';
         } else {
           const def = TOWER_DEFS[state.selectedTowerType];
           const st = getTowerStats(def, 1);
+          const dmgStr = def.element === 'poison' ? `${st.damage.toFixed(0)} (Ven∞)` : st.damage.toFixed(0);
           document.getElementById('inspName').textContent = def.name;
           document.getElementById('inspBadge').textContent = `${def.cost}g`;
-          document.getElementById('inspRole').textContent = def.desc;
+          document.getElementById('inspRole').textContent = def.role;
           document.getElementById('inspStats').innerHTML = `
-            <span>Dano: <b>${def.element === 'poison' ? `${st.damage.toFixed(0)} (Ven∞)` : st.damage.toFixed(0)}</b></span>
-            <span>Área: <b>${Math.round(st.range)}</b></span>
-            <span>Cad.: <b>${st.fireRate.toFixed(2)}/s</b></span>
-            <span>Estilo: <b>${def.role}</b></span>
+            <span class="whitespace-nowrap truncate">Dano: <b>${dmgStr}</b></span>
+            <span class="whitespace-nowrap truncate">Área: <b>${Math.round(st.range)}</b></span>
+            <span class="whitespace-nowrap truncate">Cad.: <b>${st.fireRate.toFixed(2)}/s</b></span>
+            <span class="whitespace-nowrap truncate">Custo: <b>${def.cost}g</b></span>
           `;
           document.getElementById('inspXpBar').style.width = '0%';
           document.getElementById('inspXpText').textContent = 'Nova';
           prio.disabled = true;
 
-          btnBuild.style.display = 'inline-block';
+          wrapBuild.style.display = 'flex';
           btnBuild.disabled = state.gold < def.cost;
-          btnBuild.textContent = `CONSTRUIR (${def.cost}g)`;
-          btnAsc.style.display = 'none';
+          btnBuild.title = `Comprar (${def.cost}g)`;
+          lblBuild.textContent = `${formatCompact(def.cost)}g`;
+          lblBuild.className = `text-[9px] font-bold tabular-nums leading-none whitespace-nowrap ${btnBuild.disabled ? 'text-slate-400' : 'text-emerald-300'}`;
+          wrapAsc.style.display = 'none';
           btnSell.disabled = true;
-          btnSell.textContent = 'VENDER';
+          btnSell.title = 'Vender';
+          lblSell.textContent = '—';
+          lblSell.className = 'text-[9px] font-bold tabular-nums text-slate-400 leading-none whitespace-nowrap';
         }
         positionInspector();
       }
