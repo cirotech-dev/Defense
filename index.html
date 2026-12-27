@@ -389,20 +389,20 @@
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="text-lg">🏆</span>
-          <h2 class="text-base font-extrabold text-amber-300">Ranking Online — Top 25</h2>
+          <h2 id="rankingModalTitle" class="text-base font-extrabold text-amber-300">Ranking Online — Top 25 Geral</h2>
         </div>
         <div class="flex items-center gap-1.5">
           <button id="btnRefreshRanking" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-900/80 hover:bg-sky-800 border border-sky-400/50 text-sky-100 font-bold text-[11px] cursor-pointer">Atualizar</button>
           <button id="btnCloseRanking" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">✕</button>
         </div>
       </div>
+      <div id="rankingTabs" class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"></div>
       <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
         <span>Pontuação: <strong class="text-amber-200">(Onda × 1000) + (Abates × 10)</strong></span>
         <span id="rankingDebugMeta" class="font-mono text-[10px] text-sky-200/80 truncate">snap: -</span>
       </div>
-      <div id="rankingTabs" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
       <div id="rankingBody" class="max-h-72 overflow-y-auto rounded-xl border border-slate-700/80 bg-[#0b192c] p-2 text-xs">
-      <div class="text-center text-slate-400 py-6">Carregando ranking...</div>
+        <div class="text-center text-slate-400 py-6">Carregando ranking...</div>
       </div>
     </div>
   </div>
@@ -3875,372 +3875,554 @@
         }[m]));
       }
 
-let activeRankingTab = 'geral'; // 'geral' ou um id de MAP_ORDER
-let cachedRankingList = [];
-const LOCAL_RANK_KEY = 'aegis_hex_local_ranking_v1';
+      let activeRankingTab = 'geral';
+      let cachedRankingList = [];
 
-function getLocalRanking() {
-  try {
-    const raw = localStorage.getItem(LOCAL_RANK_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (_) {
-    return [];
-  }
-}
+      function renderRankingTabs() {
+        const tabsEl = document.getElementById('rankingTabs');
+        if (!tabsEl) return;
+        const tabs = [
+          { id: 'geral', label: 'Geral (Top 25)' },
+          ...MAP_ORDER.map((id) => ({ id, label: MAP_DEFS[id].name }))
+        ];
+        tabsEl.innerHTML = tabs.map((t) => {
+          const isActive = activeRankingTab === t.id;
+          return `<button type="button" data-rank-tab="${t.id}" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+            isActive
+              ? 'bg-amber-400/20 text-amber-200 border-amber-300/70'
+              : 'bg-slate-900/70 text-slate-300 border-slate-700/80 hover:bg-slate-800'
+          }">${escapeHtml(t.label)}</button>`;
+        }).join('');
+        tabsEl.querySelectorAll('[data-rank-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeRankingTab = btn.getAttribute('data-rank-tab') || 'geral';
+            renderRankingTabs();
+            renderRankingList();
+          });
+        });
+      }
 
-function saveLocalRanking(list) {
-  try {
-    localStorage.setItem(LOCAL_RANK_KEY, JSON.stringify(list.slice(0, 100)));
-  } catch (_) {}
-}
+      function renderRankingList() {
+        const body = document.getElementById('rankingBody');
+        const titleEl = document.getElementById('rankingModalTitle');
+        const meta = document.getElementById('rankingDebugMeta');
+        const dbg = window.__firebaseDebugMeta || {};
 
-function renderRankingTabs() {
-  const tabsEl = document.getElementById('rankingTabs');
-  if (!tabsEl) return;
+        const isGeral = activeRankingTab === 'geral';
+        const mapObj = !isGeral ? MAP_DEFS[activeRankingTab] : null;
+        if (titleEl) {
+          titleEl.textContent = isGeral
+            ? 'Ranking Online — Top 25 Geral'
+            : `Ranking Online — Top 10 • ${mapObj ? mapObj.name : activeRankingTab}`;
+        }
 
-  const tabs = [
-    { id: 'geral', label: 'Geral (Top 25)' },
-    ...MAP_ORDER.map((id) => ({ id, label: MAP_DEFS[id].name }))
-  ];
+        const filtered = isGeral
+          ? cachedRankingList.slice(0, 25)
+          : cachedRankingList
+              .filter((r) => r && r.mapId === activeRankingTab)
+              .slice(0, 10);
 
-  tabsEl.innerHTML = tabs.map((t) => {
-    const active = activeRankingTab === t.id;
-    return `<button type="button" data-rank-tab="${t.id}"
-      class="px-2.5 py-1 rounded-lg border text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer ${
-        active
-          ? 'bg-amber-400 text-slate-950 border-amber-200'
-          : 'bg-[#152d4c] text-sky-100 border-sky-200/25 hover:bg-[#1c3b61]'
-      }">${escapeHtml(t.label)}</button>`;
-  }).join('');
+        if (meta) {
+          meta.textContent = `snap:${dbg.size ?? cachedRankingList.length} | exib:${filtered.length}`;
+        }
 
-  tabsEl.querySelectorAll('[data-rank-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      AudioSys.playUi('click');
-      activeRankingTab = btn.getAttribute('data-rank-tab') || 'geral';
-      renderRankingTabs();
-      renderRankingBody();
-    });
-  });
-}
+        if (!filtered.length) {
+          body.innerHTML = isGeral
+            ? '<div class="text-center text-slate-300 py-6">Nenhuma pontuação registrada ainda.</div>'
+            : `<div class="text-center text-slate-300 py-6">Nenhuma pontuação registrada ainda para <strong>${escapeHtml(mapObj ? mapObj.name : activeRankingTab)}</strong>.</div>`;
+          return;
+        }
 
-function renderRankingBody() {
-  const body = document.getElementById('rankingBody');
-  const meta = document.getElementById('rankingDebugMeta');
-  if (!body) return;
+        body.innerHTML = filtered.map((r, i) => {
+          const mapLabel = r.mapName || (r.mapId && MAP_DEFS[r.mapId] ? MAP_DEFS[r.mapId].name : '');
+          const mapBadge = isGeral && mapLabel
+            ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-sky-200/90 shrink-0">${escapeHtml(mapLabel)}</span>`
+            : '';
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-800 last:border-b-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 text-center font-extrabold ${i === 0 ? 'text-amber-300' : 'text-slate-400'}">#${i + 1}</span>
+                <span class="font-bold text-slate-100 truncate">${escapeHtml(r.nome || 'Anônimo')}</span>
+                ${mapBadge}
+              </div>
+              <div class="flex items-center gap-2.5 text-[11px] tabular-nums shrink-0">
+                <span class="text-sky-300">Onda ${r.onda || 0}</span>
+                <span class="text-emerald-300">${r.abates || 0} ab.</span>
+                <span class="font-extrabold text-amber-300">${r.score || 0}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
 
-  let list = cachedRankingList.slice();
-  if (activeRankingTab !== 'geral') {
-    list = list.filter((it) => (it.mapId || DEFAULT_MAP_ID) === activeRankingTab);
-  }
-  list.sort((a, b) => (b.score || 0) - (a.score || 0));
-  const top = list.slice(0, 25);
+      async function openRanking() {
+        const modal = document.getElementById('rankingModal');
+        const body = document.getElementById('rankingBody');
+        const meta = document.getElementById('rankingDebugMeta');
+        modal.style.zIndex = '60';
+        modal.style.display = 'flex';
+        renderRankingTabs();
+        body.innerHTML = '<div class="text-center text-slate-400 py-6">Carregando ranking...</div>';
+        if (meta) meta.textContent = 'a carregar...';
 
-  if (meta) {
-    meta.textContent = `local: ${top.length} reg.`;
-  }
+        const loaderFn = (typeof window.carregarRankingAegis === 'function')
+          ? window.carregarRankingAegis
+          : window.carregarTop25Aegis;
 
-  if (top.length === 0) {
-    body.innerHTML = '<div class="text-center text-slate-400 py-6">Nenhum registro neste mapa ainda.</div>';
-    return;
-  }
+        if (typeof loaderFn !== 'function') {
+          if (meta) meta.textContent = 'sem firebase';
+          body.innerHTML = '<div class="text-center text-amber-300 py-6">Configure seu firebaseConfig no final do arquivo para ativar o ranking online.</div>';
+          return;
+        }
+        const list = await loaderFn();
+        if (window.__firebaseLastError) {
+          body.innerHTML = `<div class="text-center text-rose-300 py-6 px-3 text-[11px] font-mono break-words">Erro Firebase ao carregar:<br><b>${escapeHtml(window.__firebaseLastError)}</b></div>`;
+          return;
+        }
+        cachedRankingList = Array.isArray(list) ? list : [];
+        renderRankingList();
+      }
 
-  body.innerHTML = `
-    <div class="flex flex-col gap-1">
-      ${top.map((item, idx) => {
-        const mDef = MAP_DEFS[item.mapId] || MAP_DEFS[DEFAULT_MAP_ID];
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = layout.width / Math.max(1, rect.width);
+        const scaleY = layout.height / Math.max(1, rect.height);
+        const px = (e.clientX - rect.left) * scaleX;
+        const py = (e.clientY - rect.top) * scaleY;
+        const hex = pixelToHex(px, py);
+        if (!hex) { state.selectedTile = null; updateInspector(); return; }
+        state.selectedTile = hex;
+        updateInspector();
+      });
+
+      document.getElementById('btnPlayPause').addEventListener('click', () => {
+        if (state.gameOver) return;
+        AudioSys.playUi(!state.waveActive ? 'wave' : 'click');
+        if (!state.waveActive) startNextWave();
+        else state.paused = !state.paused;
+        updateHUD();
+      });
+
+      document.getElementById('btnNextWaveCenter').addEventListener('click', () => {
+        if (state.gameOver) return;
+        AudioSys.playUi('wave');
+        startNextWave();
+      });
+
+      document.getElementById('btnSpeed').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        state.speed = state.speed === 1 ? 2 : (state.speed === 2 ? 3 : (state.speed === 3 ? 0.5 : 1));
+        syncSpeedButton();
+        saveGame();
+      });
+
+      document.getElementById('btnSound').addEventListener('click', () => {
+        AudioSys.enabled = !AudioSys.enabled;
+        updateHUD();
+        saveGame();
+      });
+
+      document.getElementById('btnBuild').addEventListener('click', buildTower);
+      document.getElementById('btnAscend').addEventListener('click', ascendTower);
+      document.getElementById('btnSell').addEventListener('click', sellTower);
+      document.getElementById('btnCloseInspector').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        state.selectedTile = null;
+        updateInspector();
+      });
+
+      document.getElementById('inspPriority').addEventListener('change', (e) => {
+        if (!state.selectedTile) return;
+        const t = getTowerAt(state.selectedTile.col, state.selectedTile.row);
+        if (t) { t.priority = e.target.value; saveGame(); }
+      });
+
+      document.getElementById('btnRanking').addEventListener('click', () => { AudioSys.playUi('click'); openRanking(); });
+      document.getElementById('btnRefreshRanking').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        openRanking();
+      });
+      document.getElementById('btnCloseRanking').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        document.getElementById('rankingModal').style.display = 'none';
+      });
+
+      function buildMapPreviewSvg(mapDef) {
+        const w = 160, h = 112, pad = 10;
+        const aspect = (Math.sqrt(3) * (mapDef.cols - 0.5)) / Math.max(1, 1.5 * (mapDef.rows - 1));
+        let drawW = w - pad * 2;
+        let drawH = drawW / aspect;
+        if (drawH > h - pad * 2) {
+          drawH = h - pad * 2;
+          drawW = drawH * aspect;
+        }
+        const ox = (w - drawW) * 0.5;
+        const oy = (h - drawH) * 0.5;
+        const raw = mapDef.waypoints.map((wp) => ({ x: ox + wp.x * drawW, y: oy + wp.y * drawH }));
+        const sp = catmullRom(chaikinSmooth(raw, 2), 6);
+        const dPath = sp.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const start = sp[0];
+        const end = sp[sp.length - 1];
         return `
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#10233d]/80 border border-sky-200/15">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-5 text-right font-black text-amber-300 tabular-nums">#${idx + 1}</span>
-              <span class="font-bold text-slate-100 truncate">${escapeHtml(item.nick || 'Anônimo')}</span>
-              <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-sky-200 shrink-0">${escapeHtml(mDef.name)}</span>
-            </div>
-            <div class="flex items-center gap-2 shrink-0 tabular-nums text-[11px]">
-              <span class="text-sky-300">O${Number(item.wave) || 0}</span>
-              <span class="text-emerald-300">${Number(item.kills) || 0}k</span>
-              <span class="font-extrabold text-amber-300">${Number(item.score) || 0}</span>
-            </div>
-          </div>`;
-      }).join('')}
-    </div>`;
-}
+          <svg viewBox="0 0 ${w} ${h}" class="w-full h-[92px] rounded-xl bg-[#0b192c] border border-sky-200/20 block">
+            <rect x="${(ox - 3).toFixed(1)}" y="${(oy - 3).toFixed(1)}" width="${(drawW + 6).toFixed(1)}" height="${(drawH + 6).toFixed(1)}" rx="6" fill="#17385d" stroke="rgba(125,211,252,0.22)" stroke-width="1"/>
+            <path d="${dPath}" fill="none" stroke="rgba(8,20,36,0.65)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${dPath}" fill="none" stroke="#b8a88a" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${dPath}" fill="none" stroke="#d8ccb4" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="${start.x.toFixed(1)}" cy="${start.y.toFixed(1)}" r="4.8" fill="#a855f7" stroke="#f5d0fe" stroke-width="1.4"/>
+            <circle cx="${end.x.toFixed(1)}" cy="${end.y.toFixed(1)}" r="5.2" fill="#38bdf8" stroke="#fef08a" stroke-width="1.6"/>
+          </svg>`;
+      }
 
-function loadRanking() {
-  cachedRankingList = getLocalRanking();
-  renderRankingTabs();
-  renderRankingBody();
-}
-
-function openRanking() {
-  const modal = document.getElementById('rankingModal');
-  if (modal) modal.style.display = 'flex';
-  loadRanking();
-}
-
-function submitScore() {
-  const input = document.getElementById('playerNick');
-  const status = document.getElementById('submitStatus');
-  const btn = document.getElementById('btnSubmitScore');
-  const nick = (input ? input.value : '').trim().slice(0, 18) || 'GuardiãoHex';
-  const score = (state.wave * 1000) + (state.totalKills * 10);
-
-  const list = getLocalRanking();
-  list.push({
-    nick,
-    wave: state.wave,
-    kills: state.totalKills,
-    score,
-    mapId: activeMap.id,
-    createdAt: Date.now()
-  });
-  list.sort((a, b) => (b.score || 0) - (a.score || 0));
-  saveLocalRanking(list);
-  cachedRankingList = list;
-
-  if (btn) btn.disabled = true;
-  if (status) {
-    status.textContent = 'Pontuação salva no ranking local!';
-    status.className = 'text-[11px] text-emerald-300 min-h-[16px]';
-  }
-  AudioSys.playUi('wave');
-}
-
-function renderMapGrid() {
-  const grid = document.getElementById('mapGrid');
-  if (!grid) return;
-
-  grid.innerHTML = MAP_ORDER.map((id) => {
-    const m = MAP_DEFS[id];
-    const isActive = m.id === activeMap.id;
-    const isPending = m.id === pendingMapId;
-    const spd = m.speedScale.toFixed(2).replace('.', ',');
-    return `
-      <button type="button" data-map-id="${m.id}" class="map-card text-left rounded-xl p-3 flex flex-col gap-1.5 ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''}">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-extrabold text-slate-100">${escapeHtml(m.name)}</span>
-          <span class="text-[9px] font-bold px-2 py-0.5 rounded-full border ${m.badgeClass}">${escapeHtml(m.badge)}</span>
-        </div>
-        <p class="text-[10.5px] text-slate-300/90 leading-snug">${escapeHtml(m.desc)}</p>
-        <div class="flex items-center justify-between text-[10px] text-sky-200/80 tabular-nums pt-0.5">
-          <span>${m.cols}×${m.rows}</span>
-          <span>Vel. ${spd}×</span>
-        </div>
-      </button>`;
-  }).join('');
-
-  grid.querySelectorAll('[data-map-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-map-id');
-      if (!id || !MAP_DEFS[id]) return;
-      AudioSys.playUi('click');
-      if (id === activeMap.id) {
+      function hideMapConfirm() {
         pendingMapId = null;
-        document.getElementById('mapConfirmBox').style.display = 'none';
-        renderMapGrid();
-        return;
+        const box = document.getElementById('mapConfirmBox');
+        if (box) box.style.display = 'none';
       }
-      pendingMapId = id;
-      const box = document.getElementById('mapConfirmBox');
-      const txt = document.getElementById('mapConfirmText');
-      if (txt) {
-        txt.innerHTML = `Trocar para <strong class="text-amber-300">${escapeHtml(MAP_DEFS[id].name)}</strong>? Isso iniciará uma nova partida nesse mapa.`;
+
+      function renderMapModal() {
+        const grid = document.getElementById('mapGrid');
+        const hint = document.getElementById('mapScreenHint');
+        if (!grid) return;
+        const isDesktop = window.innerWidth >= 900;
+        if (hint) {
+          hint.textContent = isDesktop
+            ? 'Tela grande detectada: Serpente e Caracol Amplo aproveitam bem o PC, mas qualquer mapa funciona.'
+            : 'Tela compacta detectada: Caracol, Mini Caracol, Clássico e A Curva entregam os maiores gráficos no celular.';
+        }
+        grid.innerHTML = MAP_ORDER.map((id) => {
+          const m = MAP_DEFS[id];
+          const isActive = activeMap.id === m.id;
+          const isPending = pendingMapId === m.id;
+          const idealNow = (isDesktop && m.recommendedDevice === 'desktop') || (!isDesktop && m.recommendedDevice === 'mobile');
+          const spd = m.speedScale.toFixed(2).replace('.', ',');
+          return `
+            <button type="button" data-map-id="${m.id}" class="map-card ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''} text-left rounded-2xl p-2.5 flex flex-col gap-2 w-full">
+              <div class="flex items-center justify-between gap-1.5 w-full">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <strong class="text-xs font-extrabold text-slate-100 truncate">${escapeHtml(m.name)}</strong>
+                  <span class="px-1.5 py-0.5 rounded-md border text-[9px] font-bold whitespace-nowrap ${m.badgeClass}">${escapeHtml(m.badge)}</span>
+                </div>
+                ${isActive
+                  ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[9px] font-black shrink-0">ATIVO</span>'
+                  : (idealNow ? '<span class="text-[9px] font-bold text-emerald-300 shrink-0">★ Ideal</span>' : '')}
+              </div>
+              ${buildMapPreviewSvg(m)}
+              <div class="flex items-center justify-between gap-2 text-[10px] text-sky-100/85 tabular-nums">
+                <span>Grade <b>${m.cols}×${m.rows}</b></span>
+                <span>Vel. inimigos <b>${spd}×</b></span>
+              </div>
+              <p class="text-[10px] text-slate-300 leading-snug">${escapeHtml(m.desc)}</p>
+            </button>`;
+        }).join('');
+
+        grid.querySelectorAll('[data-map-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-map-id');
+            if (!targetId || !MAP_DEFS[targetId]) return;
+            AudioSys.playUi('click');
+            if (targetId === activeMap.id) {
+              hideMapConfirm();
+              document.getElementById('mapModal').style.display = 'none';
+              return;
+            }
+            const hasProgress = (state.wave > 0 || state.towers.length > 0 || state.enemies.length > 0);
+            if (!hasProgress) {
+              applyMapSwitch(targetId);
+              document.getElementById('mapModal').style.display = 'none';
+              return;
+            }
+            pendingMapId = targetId;
+            const target = MAP_DEFS[targetId];
+            const box = document.getElementById('mapConfirmBox');
+            const txt = document.getElementById('mapConfirmText');
+            if (txt) {
+              txt.innerHTML = `Trocar de <strong>${escapeHtml(activeMap.name)}</strong> para <strong class="text-amber-200">${escapeHtml(target.name)} (${target.cols}×${target.rows})</strong> iniciará uma nova partida com <strong>150g</strong>, <strong>7 vidas</strong> e <strong>Onda 0</strong>.`;
+            }
+            if (box) box.style.display = 'flex';
+            renderMapModal();
+          });
+        });
       }
-      if (box) box.style.display = 'flex';
-      renderMapGrid();
-    });
-  });
-}
 
-function openMapModal() {
-  pendingMapId = null;
-  const box = document.getElementById('mapConfirmBox');
-  if (box) box.style.display = 'none';
-  renderMapGrid();
-  const modal = document.getElementById('mapModal');
-  if (modal) modal.style.display = 'flex';
-}
+      function openMapModal() {
+        hideMapConfirm();
+        renderMapModal();
+        const modal = document.getElementById('mapModal');
+        if (modal) modal.style.display = 'flex';
+      }
 
-function handleCanvasPointer(ev) {
-  if (state.gameOver) return;
-  const rect = canvas.getBoundingClientRect();
-  const px = ev.clientX - rect.left;
-  const py = ev.clientY - rect.top;
-  const hex = pixelToHex(px, py);
+      function applyMapSwitch(mapId) {
+        if (!MAP_DEFS[mapId]) return;
+        activeMap = MAP_DEFS[mapId];
+        hideMapConfirm();
+        resizeCanvas();
+        resetGame();
+        showToast(`Mapa alterado: ${activeMap.name} (${activeMap.cols}×${activeMap.rows})!`);
+      }
 
-  if (!hex) {
-    state.selectedTile = null;
-    updateInspector();
-    return;
-  }
+      document.getElementById('btnMaps').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        openMapModal();
+      });
+      document.getElementById('btnCloseMaps').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        hideMapConfirm();
+        document.getElementById('mapModal').style.display = 'none';
+      });
+      document.getElementById('btnCancelMapSwitch').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        hideMapConfirm();
+        renderMapModal();
+      });
+      document.getElementById('btnConfirmMapSwitch').addEventListener('click', () => {
+        if (!pendingMapId) return;
+        const targetId = pendingMapId;
+        document.getElementById('mapModal').style.display = 'none';
+        applyMapSwitch(targetId);
+      });
+      document.getElementById('btnResetOpenMaps').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        document.getElementById('resetModal').style.display = 'none';
+        openMapModal();
+      });
 
-  const existing = getTowerAt(hex.col, hex.row);
-  if (existing) {
-    AudioSys.playUi('select');
-    state.selectedTile = { col: existing.col, row: existing.row };
-    updateInspector();
-    return;
-  }
+      document.getElementById('btnReset').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        syncMapHUD();
+        document.getElementById('resetModal').style.display = 'flex';
+      });
+      document.getElementById('btnCancelReset').addEventListener('click', () => {
+        AudioSys.playUi('click');
+        document.getElementById('resetModal').style.display = 'none';
+      });
+      document.getElementById('btnConfirmReset').addEventListener('click', () => {
+        document.getElementById('resetModal').style.display = 'none';
+        resetGame();
+        showToast('Nova partida iniciada com 150g!');
+      });
 
-  if (state.selectedTowerType && isBuildable(hex.col, hex.row)) {
-    AudioSys.playUi('select');
-    state.selectedTile = hex;
-    updateInspector();
-  } else {
-    state.selectedTile = null;
-    updateInspector();
-  }
-}
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-function bindEvents() {
-  window.addEventListener('resize', resizeCanvas);
-  canvas.addEventListener('pointerdown', handleCanvasPointer);
+        const k = e.key.toLowerCase();
+        if (e.key === '0') {
+          e.preventDefault();
+          AudioSys.playUi('click');
+          document.getElementById('resetModal').style.display = 'flex';
+        } else if (e.key >= '1' && e.key <= '8') {
+          e.preventDefault();
+          const idx = Number(e.key) - 1;
+          const tId = TOWER_ORDER[idx];
+          if (tId) {
+            state.selectedTowerType = (state.selectedTowerType === tId) ? null : tId;
+            AudioSys.playUi('select');
+            renderTowerBar();
+            updateInspector();
+          }
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          const btn = document.getElementById('btnPlayPause');
+          if (btn) btn.click();
+        } else if (k === 'enter' || k === 'n') {
+          e.preventDefault();
+          const btn = document.getElementById('btnNextWaveCenter');
+          if (btn) btn.click();
+        } else if (k === 's') {
+          e.preventDefault();
+          const btn = document.getElementById('btnSpeed');
+          if (btn) btn.click();
+        } else if (k === 'm') {
+          e.preventDefault();
+          const btn = document.getElementById('btnSound');
+          if (btn) btn.click();
+        } else if (k === 'v') {
+          e.preventDefault();
+          const btn = document.getElementById('btnSell');
+          if (btn && !btn.disabled && document.getElementById('wrapSell').style.display !== 'none') btn.click();
+        } else if (k === 'a') {
+          e.preventDefault();
+          const btn = document.getElementById('btnAscend');
+          if (btn && !btn.disabled && document.getElementById('wrapAscend').style.display !== 'none') btn.click();
+        } else if (k === 'b' || k === 'c') {
+          e.preventDefault();
+          const btn = document.getElementById('btnBuild');
+          if (btn && !btn.disabled && document.getElementById('wrapBuild').style.display !== 'none') btn.click();
+        } else if (k === 'r') {
+          e.preventDefault();
+          const btn = document.getElementById('btnRanking');
+          if (btn) btn.click();
+        } else if (k === 'p') {
+          e.preventDefault();
+          const btn = document.getElementById('btnMaps');
+          if (btn) btn.click();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          const modals = ['resetModal', 'mapModal', 'rankingModal'];
+          let closed = false;
+          for (const id of modals) {
+            const el = document.getElementById(id);
+            if (el && el.style.display !== 'none') {
+              el.style.display = 'none';
+              closed = true;
+            }
+          }
+          if (!closed && state.selectedTile) {
+            state.selectedTile = null;
+            state.selectedTowerType = null;
+            renderTowerBar();
+            updateInspector();
+          }
+        }
+      });
 
-  document.getElementById('btnPlayPause').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    if (state.gameOver) return;
-    if (!state.waveActive) {
-      startNextWave();
-    } else {
-      state.paused = !state.paused;
+      document.getElementById('btnSubmitScore').addEventListener('click', async () => {
+        const nick = document.getElementById('playerNick').value.trim() || 'Guardião';
+        const status = document.getElementById('submitStatus');
+        const btn = document.getElementById('btnSubmitScore');
+        if (typeof window.salvarPontuacaoAegis !== 'function') {
+          status.textContent = 'Configure seu firebaseConfig no final do arquivo para enviar.';
+          return;
+        }
+        btn.disabled = true;
+        status.textContent = 'Enviando pontuação...';
+        const ok = await window.salvarPontuacaoAegis(nick, state.wave, state.totalKills, activeMap.id, activeMap.name);
+        status.textContent = ok
+          ? 'Pontuação enviada ao ranking!'
+          : (window.__firebaseLastError ? `Erro: ${window.__firebaseLastError}` : 'Firebase não configurado ou sem conexão.');
+        if (!ok) btn.disabled = false;
+      });
+
+      document.getElementById('btnGoRanking').addEventListener('click', openRanking);
+      document.getElementById('btnPlayAgain').addEventListener('click', resetGame);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => { try { resizeCanvas(); } catch (_) {} });
+        ro.observe(document.getElementById('topHud'));
+        ro.observe(document.getElementById('towerBarWrapper'));
+      }
+      window.addEventListener('resize', () => { try { resizeCanvas(); } catch (_) {} });
+
+      renderTowerBar();
+      resizeCanvas();
+      if (location.protocol === 'file:' || !navigator.onLine) {
+        setTimeout(() => showToast('Modo teste offline ativo (ranking online desativado até subir)'), 600);
+      }
+      loadGame();
+      syncMapHUD();
       updateHUD();
+      updateInspector();
+      openMapModal();
+
+      let last = performance.now();
+      let frameCount = 0;
+      function loop(now) {
+        try {
+          const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+          last = now;
+          frameCount++;
+          update(dt);
+          if (frameCount % 6 === 0) syncGoldHUD();
+          render(now / 1000);
+        } catch (err) {
+          const b = document.getElementById('errorBanner');
+          if (b) { b.style.display = 'block'; b.textContent = 'Erro no loop: ' + (err.message || err); }
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+
+  <script type="module">
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, query, orderByChild, limitToLast, get }
+      from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  
+    const firebaseConfig = {
+      apiKey: "AIzaSyC_dUayrBMXYytfIa2r1cyM357IAdrIV44",
+      authDomain: "invasores-estelares.firebaseapp.com",
+      databaseURL: "https://invasores-estelares-default-rtdb.firebaseio.com",
+      projectId: "invasores-estelares",
+      storageBucket: "invasores-estelares.firebasestorage.app",
+      messagingSenderId: "900379797868",
+      appId: "1:900379797868:web:5b5848ac67faa4c3ceeb49"
+    };
+
+    const hasDatabaseUrl = Boolean(firebaseConfig.databaseURL && !firebaseConfig.databaseURL.includes("SEU_PROJETO"));
+
+    function getFirebaseDb() {
+      if (!hasDatabaseUrl) return null;
+      const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+      return getDatabase(app);
     }
-  });
 
-  document.getElementById('btnNextWaveCenter').addEventListener('click', () => {
-    AudioSys.playUi('wave');
-    startNextWave();
-  });
+    window.salvarPontuacaoAegis = async function (nome, onda, abates = 0, mapId = "", mapName = "") {
+      window.__firebaseLastError = null;
+      const db = getFirebaseDb();
+      if (!db) {
+        window.__firebaseLastError = 'Database URL ausente ou inválida.';
+        return false;
+      }
+      try {
+        const rankingRef = ref(db, "ranking_aegis");
+        const nick = String(nome || "Anônimo").trim().slice(0, 18) || "Anônimo";
+        const waveNum = Number(onda) || 0;
+        const killsNum = Number(abates) || 0;
+        const payload = {
+          nome: nick,
+          onda: waveNum,
+          abates: killsNum,
+          score: (waveNum * 1000) + (killsNum * 10),
+          mapId: String(mapId || "").trim(),
+          mapName: String(mapName || "").trim(),
+          data: new Date().toISOString()
+        };
+        await Promise.race([
+          push(rankingRef, payload),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_PUSH: Firebase não respondeu em 10s')), 10000))
+        ]);
+        return true;
+      } catch (err) {
+        console.error('[Firebase][salvarPontuacaoAegis]', err);
+        window.__firebaseLastError = (err && (err.code || err.message)) ? `${err.code || ''} ${err.message || ''}`.trim() : String(err);
+        return false;
+      }
+    };
 
-  document.getElementById('btnSpeed').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    const speeds = [1, 2, 3, 0.5];
-    const idx = speeds.indexOf(state.speed);
-    state.speed = speeds[(idx + 1) % speeds.length];
-    saveGame();
-    updateHUD();
-  });
-
-  document.getElementById('btnSound').addEventListener('click', () => {
-    AudioSys.enabled = !AudioSys.enabled;
-    if (AudioSys.enabled) AudioSys.playUi('click');
-    saveGame();
-    updateHUD();
-  });
-
-  document.getElementById('btnRanking').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    openRanking();
-  });
-
-  document.getElementById('btnCloseRanking').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    document.getElementById('rankingModal').style.display = 'none';
-  });
-
-  document.getElementById('btnRefreshRanking').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    loadRanking();
-  });
-
-  document.getElementById('btnReset').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    syncMapHUD();
-    document.getElementById('resetModal').style.display = 'flex';
-  });
-
-  document.getElementById('btnCancelReset').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    document.getElementById('resetModal').style.display = 'none';
-  });
-
-  document.getElementById('btnConfirmReset').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    document.getElementById('resetModal').style.display = 'none';
-    resetGame();
-  });
-
-  document.getElementById('btnResetOpenMaps').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    document.getElementById('resetModal').style.display = 'none';
-    openMapModal();
-  });
-
-  document.getElementById('btnMaps').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    openMapModal();
-  });
-
-  document.getElementById('btnCloseMaps').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    document.getElementById('mapModal').style.display = 'none';
-  });
-
-  document.getElementById('btnCancelMapSwitch').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    pendingMapId = null;
-    document.getElementById('mapConfirmBox').style.display = 'none';
-    renderMapGrid();
-  });
-
-  document.getElementById('btnConfirmMapSwitch').addEventListener('click', () => {
-    if (!pendingMapId || !MAP_DEFS[pendingMapId]) return;
-    AudioSys.playUi('wave');
-    activeMap = MAP_DEFS[pendingMapId];
-    pendingMapId = null;
-    document.getElementById('mapModal').style.display = 'none';
-    resizeCanvas();
-    resetGame();
-  });
-
-  document.getElementById('btnCloseInspector').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    state.selectedTile = null;
-    updateInspector();
-  });
-
-  document.getElementById('btnBuild').addEventListener('click', buildTower);
-  document.getElementById('btnAscend').addEventListener('click', ascendTower);
-  document.getElementById('btnSell').addEventListener('click', sellTower);
-
-  document.getElementById('inspPriority').addEventListener('change', (ev) => {
-    if (!state.selectedTile) return;
-    const t = getTowerAt(state.selectedTile.col, state.selectedTile.row);
-    if (!t) return;
-    t.priority = ev.target.value;
-    saveGame();
-  });
-
-  document.getElementById('btnSubmitScore').addEventListener('click', submitScore);
-  document.getElementById('btnGoRanking').addEventListener('click', () => {
-    AudioSys.playUi('click');
-    openRanking();
-  });
-  document.getElementById('btnPlayAgain').addEventListener('click', () => {
-    AudioSys.playUi('wave');
-    resetGame();
-  });
-}
-
-let lastTime = performance.now();
-function loop(now) {
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-  lastTime = now;
-  update(dt);
-  render(now / 1000);
-  requestAnimationFrame(loop);
-}
-
-resizeCanvas();
-loadGame();
-syncMapHUD();
-renderTowerBar();
-updateHUD();
-updateInspector();
-bindEvents();
-requestAnimationFrame(loop);
-
-})();
+    window.carregarTop25Aegis = async function () {
+      window.__firebaseLastError = null;
+      window.__firebaseDebugMeta = { size: 0, mode: 'direto' };
+      const db = getFirebaseDb();
+      if (!db) {
+        window.__firebaseLastError = 'Database URL ausente ou inválida.';
+        return [];
+      }
+      const rankingRef = ref(db, "ranking_aegis");
+      try {
+        const snapAll = await Promise.race([
+          get(rankingRef),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_GET: Firebase não respondeu em 10s')), 10000))
+        ]);
+        const arr = [];
+        if (snapAll.exists()) {
+          snapAll.forEach((child) => {
+            const val = child.val();
+            if (val && typeof val === 'object') arr.push(val);
+          });
+        }
+        arr.sort((a, b) => (Number(b && b.score) || 0) - (Number(a && a.score) || 0));
+        window.__firebaseDebugMeta = { size: arr.length, mode: 'completo' };
+        return arr;
+      } catch (err) {
+        console.error('[Firebase][carregarTop25Aegis]', err);
+        window.__firebaseLastError = (err && (err.code || err.message)) ? `${err.code || ''} ${err.message || ''}`.trim() : String(err);
+        return [];
+      }
+    };
+    window.carregarRankingAegis = window.carregarTop25Aegis;
   </script>
 </body>
 </html>
