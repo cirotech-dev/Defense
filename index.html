@@ -4210,7 +4210,6 @@
           }
         }
       });
-
       document.getElementById('btnSubmitScore').addEventListener('click', async () => {
         const nick = document.getElementById('playerNick').value.trim() || 'Guardião';
         const status = document.getElementById('submitStatus');
@@ -4221,7 +4220,13 @@
         }
         btn.disabled = true;
         status.textContent = 'Enviando pontuação...';
-        const ok = await window.salvarPontuacaoAegis(nick, state.wave, state.totalKills);
+        const ok = await window.salvarPontuacaoAegis(
+          nick,
+          state.wave,
+          state.totalKills,
+          activeMap.id,
+          activeMap.name
+        );
         status.textContent = ok
           ? 'Pontuação enviada ao ranking!'
           : (window.__firebaseLastError ? `Erro: ${window.__firebaseLastError}` : 'Firebase não configurado ou sem conexão.');
@@ -4271,7 +4276,7 @@
 
   <script type="module">
     import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, push, query, orderByChild, limitToLast, get }
+    import { getDatabase, ref, push, get }
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
   
     const firebaseConfig = {
@@ -4292,7 +4297,7 @@
       return getDatabase(app);
     }
 
-    window.salvarPontuacaoAegis = async function (nome, onda, abates = 0) {
+    window.salvarPontuacaoAegis = async function (nome, onda, abates = 0, mapId = '', mapName = '') {
       window.__firebaseLastError = null;
       const db = getFirebaseDb();
       if (!db) {
@@ -4309,6 +4314,8 @@
           onda: waveNum,
           abates: killsNum,
           score: (waveNum * 1000) + (killsNum * 10),
+          mapId: String(mapId || ''),
+          mapName: String(mapName || ''),
           data: new Date().toISOString()
         };
         await Promise.race([
@@ -4346,7 +4353,7 @@
         }
         arr.sort((a, b) => (Number(b && b.score) || 0) - (Number(a && a.score) || 0));
         window.__firebaseDebugMeta = { size: arr.length, mode: 'direto' };
-        return arr.slice(0, 25);
+        return arr; // Retorna todos para permitir Top 25 Geral e Top 10 por mapa
       } catch (err) {
         console.error('[Firebase][carregarTop25Aegis]', err);
         window.__firebaseLastError = (err && (err.code || err.message)) ? `${err.code || ''} ${err.message || ''}`.trim() : String(err);
