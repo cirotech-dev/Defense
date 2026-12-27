@@ -3874,21 +3874,112 @@
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[m]));
       }
+let activeRankingTab = 'geral'; // 'geral' ou um id de MAP_ORDER
+let cachedRankingList = [];
 
-      async function openRanking() {
-        const modal = document.getElementById('rankingModal');
-        const body = document.getElementById('rankingBody');
-        const meta = document.getElementById('rankingDebugMeta');
-        modal.style.zIndex = '60';
-        modal.style.display = 'flex';
-        body.innerHTML = '<div class="text-center text-slate-400 py-6">Carregando ranking...</div>';
-        if (meta) meta.textContent = 'a carregar...';
+function renderRankingTabs() {
+  const tabsEl = document.getElementById('rankingTabs');
+  if (!tabsEl) return;
 
-        if (typeof window.carregarTop25Aegis !== 'function') {
-          if (meta) meta.textContent = 'sem firebase';
-          body.innerHTML = '<div class="text-center text-amber-300 py-6">Configure seu firebaseConfig no final do arquivo para ativar o ranking online.</div>';
-          return;
-        }
+  const tabs = [
+    { id: 'geral', label: 'Geral (Top 25)' },
+    ...MAP_ORDER.map((id) => ({ id, label: MAP_DEFS[id].name }))
+  ];
+
+  tabsEl.innerHTML = tabs.map((t) => {
+    const active = activeRankingTab === t.id;
+    return `<button type="button" data-rank-tab="${t.id}"
+      class="px-2.5 py-1 rounded-lg border text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+        active
+          ? 'bg-amber-400 text-slate-950 border-amber-200'
+          : 'bg-[#152d4c] text-sky-100 border-sky-200/25 hover:bg-[#1c3b61]'
+      }">${escapeHtml(t.label)}</button>`;
+  }).join('');
+
+  tabsEl.querySelectorAll('[data-rank-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      AudioSys.playUi('click');
+      activeRankingTab = btn.getAttribute('data-rank-tab');
+      renderRankingTabs();
+      renderRankingList();
+    });
+  });
+}
+
+function renderRankingList() {
+  const body = document.getElementById('rankingBody');
+  const titleEl = document.querySelector('#rankingModal h2');
+  if (!body) return;
+
+  const isGeneral = activeRankingTab === 'geral';
+  const filtered = (isGeneral
+    ? cachedRankingList.slice()
+    : cachedRankingList.filter((r) => r.mapId === activeRankingTab)
+  )
+    .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0))
+    .slice(0, isGeneral ? 25 : 10);
+
+  if (titleEl) {
+    titleEl.textContent = isGeneral
+      ? 'Ranking Online — Top 25 Geral'
+      : `Top 10 — ${MAP_DEFS[activeRankingTab]?.name || activeRankingTab}`;
+  }
+
+  if (filtered.length === 0) {
+    body.innerHTML = isGeneral
+      ? '<div class="text-center text-slate-300 py-6">Nenhuma pontuação registrada ainda.</div>'
+      : `<div class="text-center text-slate-300 py-6">Nenhuma pontuação registrada ainda em <b>${escapeHtml(MAP_DEFS[activeRankingTab]?.name || '')}</b>.</div>`;
+    return;
+  }
+
+  body.innerHTML = filtered.map((r, i) => {
+    const mapBadge = isGeneral && (r.mapName || MAP_DEFS[r.mapId]?.name)
+      ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-300/30 text-[9px] text-sky-200 whitespace-nowrap shrink-0">${escapeHtml(r.mapName || MAP_DEFS[r.mapId].name)}</span>`
+      : '';
+    return `
+      <div class="flex items-center justify-between px-3 py-2 border-b border-slate-800 last:border-b-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-6 text-center font-extrabold ${i === 0 ? 'text-amber-300' : 'text-slate-400'}">#${i + 1}</span>
+          <span class="font-bold text-slate-100 truncate">${escapeHtml(r.nome || 'Anônimo')}</span>
+          ${mapBadge}
+        </div>
+        <div class="flex items-center gap-2.5 text-[11px] tabular-nums shrink-0">
+          <span class="text-sky-300">Onda ${r.onda || 0}</span>
+          <span class="text-emerald-300">${r.abates || 0} ab.</span>
+          <span class="font-extrabold text-amber-300">${r.score || 0}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+async function openRanking() {
+  const modal = document.getElementById('rankingModal');
+  const body = document.getElementById('rankingBody');
+  const meta = document.getElementById('rankingDebugMeta');
+  modal.style.zIndex = '60';
+  modal.style.display = 'flex';
+  renderRankingTabs();
+  body.innerHTML = '<div class="text-center text-slate-400 py-6">Carregando ranking...</div>';
+  if (meta) meta.textContent = 'a carregar...';
+
+  if (typeof window.carregarTop25Aegis !== 'function') {
+    if (meta) meta.textContent = 'sem firebase';
+    body.innerHTML = '<div class="text-center text-amber-300 py-6">Configure seu firebaseConfig no final do arquivo para ativar o ranking online.</div>';
+    return;
+  }
+
+  const list = await window.carregarTop25Aegis();
+  const dbg = window.__firebaseDebugMeta || {};
+  if (meta) meta.textContent = `snap:${dbg.size ?? '?'} | ${dbg.mode || 'idx'}`;
+
+  if (window.__firebaseLastError) {
+    body.innerHTML = `<div class="text-center text-rose-300 py-6 px-3 text-[11px] font-mono break-words">Erro Firebase ao carregar:<br><b>${escapeHtml(window.__firebaseLastError)}</b></div>`;
+    return;
+  }
+
+  cachedRankingList = Array.isArray(list) ? list : [];
+  renderRankingList();
+}
+
         const list = await window.carregarTop25Aegis();
         const dbg = window.__firebaseDebugMeta || {};
         if (meta) {
